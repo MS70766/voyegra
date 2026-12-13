@@ -1,0 +1,20 @@
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+
+# Dependencies & Virtual Environments
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Large Raw Kaggle Datasets (Already seeded in MongoDB Atlas)
+seeds/*.csv
+
+# Build Outputs & OS Files
+dist/
+build/
+.DS_Store
+Thumbs.db

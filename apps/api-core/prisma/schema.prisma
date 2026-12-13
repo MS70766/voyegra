@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String             @id @default(uuid())
+  email        String             @unique
+  passwordHash String
+  fullName     String
+  isDeleted    Boolean            @default(false)
+  deletedAt    DateTime?
+  createdAt    DateTime           @default(now())
+  loginLogs    LoginAudit[]
+  savedPlaces  SavedDestination[]
+  bookings     Booking[]
+}
+
+model LoginAudit {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  ipAddress  String?
+  userAgent  String?
+  loggedInAt DateTime @default(now())
+}
+
+model DeletedAccountLog {
+  id        String   @id @default(uuid())
+  userId    String
+  email     String
+  reason    String?
+  deletedAt DateTime @default(now())
+}
+
+model SavedDestination {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  placeSlug String
+  placeName String
+  savedAt   DateTime @default(now())
+
+  @@unique([userId, placeSlug])
+}
+
+model GuideSlot {
+  id        String   @id @default(uuid())
+  guideName String
+  monument  String
+  slotTime  DateTime
+  priceInr  Int
+  isBooked  Boolean  @default(false)
+  version   Int      @default(0)
+}
+
+model Booking {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  bookingType     String
+  referenceId     String
+  amountPaid      Int
+  stripeSessionId String   @unique
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now())
+}
