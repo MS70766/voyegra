@@ -11,7 +11,7 @@ __pycache__/
 *.py[cod]
 
 # Large Raw Kaggle Datasets (Already seeded in MongoDB Atlas)
-seeds/*.csv
+seeds/
 
 # Build Outputs & OS Files
 dist/
