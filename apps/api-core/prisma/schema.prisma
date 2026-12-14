@@ -18,6 +18,7 @@ model User {
   createdAt    DateTime           @default(now())
   loginLogs    LoginAudit[]
   savedPlaces  SavedDestination[]
+  savedPins    SavedPin[]
   bookings     Booking[]
 }
 
@@ -49,16 +50,58 @@ model SavedDestination {
   @@unique([userId, placeSlug])
 }
 
-model GuideSlot {
+model SavedPin {
   id        String   @id @default(uuid())
-  guideName String
-  monument  String
-  slotTime  DateTime
-  priceInr  Int
-  isBooked  Boolean  @default(false)
-  version   Int      @default(0)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  city      String?
+  country   String   @default("India")
+  category  String   @default("ATTRACTION")
+  latitude  Float
+  longitude Float
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
+model Guide {
+  id            String      @id @default(uuid())
+  fullName      String
+  city          String
+  languages     String[]
+  specialties   String[]
+  bio           String?
+  hourlyRateInr Int
+  rating        Float       @default(4.8)
+  isVerified    Boolean     @default(true)
+  slots         GuideSlot[]
+  createdAt     DateTime    @default(now())
+
+  @@index([city])
+}
+
+model GuideSlot {
+  id             String    @id @default(uuid())
+  guideId        String
+  guide          Guide     @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  slotDate       String
+  startTime      String
+  endTime        String
+  durationHours  Int       @default(3)
+  priceInr       Int
+  isBooked       Boolean   @default(false)
+  bookedByUserId String?
+  bookingId      String?
+  bookedAt       DateTime?
+  version        Int       @default(0)
+  createdAt      DateTime  @default(now())
+
+  @@unique([guideId, slotDate, startTime])
+  @@index([guideId, slotDate, isBooked])
+}
 model Booking {
   id              String   @id @default(uuid())
   userId          String
