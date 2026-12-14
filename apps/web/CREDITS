@@ -1,0 +1,93 @@
+# Voyagera UI Kit - Credits & Attribution
+
+## Open Source Libraries
+
+This project utilizes the following open-source libraries:
+
+### Core Framework
+- **React 18.3.1** - JavaScript library for building user interfaces (MIT License)
+  https://react.dev
+- **React Router 6.24.1** - Declarative routing for React (MIT License)
+  https://reactrouter.com
+- **Vite 5.2.0** - Frontend build tool (MIT License)
+  https://vitejs.dev
+
+### UI & Styling
+- **TailwindCSS 3.4.1** - Utility-first CSS framework (MIT License)
+  https://tailwindcss.com
+- **Radix UI** - Unstyled, accessible component library (MIT License)
+  https://www.radix-ui.com
+- **shadcn/ui** - Re-usable component library built on Radix UI (MIT License)
+  https://ui.shadcn.com
+
+### Utilities
+- **TypeScript 5.2.2** - JavaScript with syntax for types (Apache 2.0 License)
+  https://www.typescriptlang.org
+- **clsx & tailwind-merge** - Utility functions for conditional CSS (MIT License)
+- **Vitest 1.3.1** - Testing framework (MIT License)
+  https://vitest.dev
+- **Zod 3.22.4** - TypeScript-first schema validation (MIT License)
+  https://zod.dev
+
+## Icons
+
+- **Lucide React 0.294.0** - Beautiful & consistent SVG icon library (ISC License)
+  https://lucide.dev/
+  
+  All icons used in this project are from Lucide and are freely available under the ISC License.
+
+## Fonts
+
+### Primary Font: Haglos
+- Custom font used for branding and headings
+- License: Included with project assets
+- Fallback: System fonts
+
+### Secondary Font: System Fonts
+- -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif
+- These are system fonts available across all major operating systems
+
+## Images
+
+### Unsplash Images
+The following images are sourced from Unsplash and are used under the Unsplash License (free for commercial and non-commercial use):
+- Hotel/accommodation images
+- Destination photography
+- Background imagery
+- Travel-related stock photos
+
+Unsplash License: https://unsplash.com/license
+
+### AI-Generated Images
+Some hero sections and decorative elements may include AI-generated imagery created for this project. AI generation tools used (if applicable):
+- Imagery created specifically for demonstration purposes
+
+### Image Attribution
+For detailed attribution of specific images, please refer to the individual image source URLs in the codebase or contact the author.
+
+## Development Tools
+
+- **Node.js** - JavaScript runtime (MIT License)
+- **pnpm** - Fast, disk space efficient package manager (MIT License)
+- **Express** - Web application framework (MIT License)
+- **Prettier** - Code formatter (MIT License)
+
+## Third-Party Services (Optional Integration)
+
+The following services can be optionally integrated:
+- **Stripe** - Payment processing
+- **Supabase** - Backend as a Service
+- **Netlify** - Hosting and deployment
+
+These are not included in the codebase but referenced in documentation.
+
+## License Information
+
+This project uses the Envato Regular License. Please review the LICENSE file for complete terms and conditions.
+
+Each dependency maintains its own license as noted above. Users are responsible for complying with all applicable licenses when using this product.
+
+---
+
+**Last Updated:** 2024
+For the most current information about dependencies, consult `package.json` and `pnpm-lock.yaml`.

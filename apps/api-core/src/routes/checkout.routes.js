@@ -15,7 +15,6 @@ import {
 } from '../utils/helpers.js';
 
 const router = express.Router();
-
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const createSessionSchema = z.object({
@@ -82,11 +81,11 @@ async function callMockGateway(url, options) {
   try {
     response = await fetch(url, {
       ...options,
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(10000)
     });
   } catch (err) {
     if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-      const timeoutErr = new Error('Payment gateway timed out after 8 seconds. Please retry.');
+      const timeoutErr = new Error('Payment gateway timed out after 10 seconds. Please retry.');
       timeoutErr.statusCode = 504;
       throw timeoutErr;
     }
@@ -129,16 +128,32 @@ router.post('/create-session', requireAuth, validate(createSessionSchema), async
     const frontendUrl = cleanString(process.env.FRONTEND_URL) || 'http://localhost:5173';
     const gatewayAmount = resolveGatewayAmount(amountInr, config);
 
-    const booking = await prisma.booking.create({
-      data: {
-        userId: req.user.id,
-        bookingType,
-        referenceId,
-        amountPaid: amountInr,
-        stripeSessionId: `pending_${crypto.randomUUID()}`,
-        status: 'PENDING'
-      }
-    });
+    // Reuse existing PENDING guide booking if created during slot reservation
+    let booking = null;
+    if (bookingType === 'GUIDE' && UUID_REGEX.test(referenceId)) {
+      booking = await prisma.booking.findFirst({
+        where: {
+          userId: req.user.id,
+          bookingType: 'GUIDE',
+          referenceId,
+          status: 'PENDING'
+        },
+        orderBy: { createdAt: 'desc' }
+      });
+    }
+
+    if (!booking) {
+      booking = await prisma.booking.create({
+        data: {
+          userId: req.user.id,
+          bookingType,
+          referenceId,
+          amountPaid: amountInr,
+          stripeSessionId: `pending_${crypto.randomUUID()}`,
+          status: 'PENDING'
+        }
+      });
+    }
 
     const headers = {
       'Content-Type': 'application/json',
@@ -155,25 +170,34 @@ router.post('/create-session', requireAuth, validate(createSessionSchema), async
         amount: gatewayAmount.integerAmount,
         currency: gatewayAmount.currency,
         return_url: `${frontendUrl}/booking-status?bookingId=${booking.id}`,
+        cancel_url: `${frontendUrl}/booking-status?bookingId=${booking.id}`,
         receipt_email: req.user.email,
         description: `${itemName} (${bookingType})`,
         metadata: {
           bookingId: booking.id,
           userId: req.user.id,
           bookingType,
+          itemName,
           amountInr: String(amountInr)
         }
       })
     });
 
     const gatewayPaymentId = cleanString(
-      gatewayData.id || gatewayData.payment_id || gatewayData.data?.id
+      gatewayData.id ||
+        gatewayData.payment_id ||
+        gatewayData.session_id ||
+        gatewayData.data?.id ||
+        gatewayData.data?.payment_id
     );
     const checkoutUrl = cleanString(
       gatewayData.checkout_url ||
         gatewayData.payment_url ||
         gatewayData.redirect_url ||
+        gatewayData.session_url ||
         gatewayData.url ||
+        gatewayData.data?.checkout_url ||
+        gatewayData.data?.url ||
         gatewayData.next_action?.redirect_to_url?.url
     );
 
@@ -204,8 +228,7 @@ router.post('/create-session', requireAuth, validate(createSessionSchema), async
   }
 });
 
-// POST /api/checkout/verify/:bookingId
-router.post('/verify/:bookingId', requireAuth, async (req, res, next) => {
+async function handleVerifyBooking(req, res, next) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
 
   try {
@@ -222,7 +245,7 @@ router.post('/verify/:bookingId', requireAuth, async (req, res, next) => {
       return res.status(404).json(withTimestamp({ error: 'Booking record not found.' }));
     }
 
-    if (booking.status === 'CONFIRMED' || booking.status === 'FAILED') {
+    if (booking.status === 'CONFIRMED' || booking.status === 'FAILED' || booking.status === 'CANCELED') {
       return res.json(
         withTimestamp({
           status: booking.status,
@@ -252,7 +275,6 @@ router.post('/verify/:bookingId', requireAuth, async (req, res, next) => {
 
     if (isSucceeded || isFailed) {
       const targetStatus = isSucceeded ? 'CONFIRMED' : 'FAILED';
-
       await prisma.booking.updateMany({
         where: { id: booking.id, userId: req.user.id, status: 'PENDING' },
         data: { status: targetStatus }
@@ -270,34 +292,136 @@ router.post('/verify/:bookingId', requireAuth, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+}
+
+// POST & GET /api/checkout/verify/:bookingId
+router.post('/verify/:bookingId', requireAuth, handleVerifyBooking);
+router.get('/verify/:bookingId', requireAuth, handleVerifyBooking);
+
+// POST /api/checkout/cancel/:bookingId (Immutable audit update -> CANCELED; releases GuideSlot if applicable)
+router.post('/cancel/:bookingId', requireAuth, async (req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
+  try {
+    const bookingId = cleanString(req.params.bookingId);
+    if (!UUID_REGEX.test(bookingId)) {
+      return res.status(400).json(withTimestamp({ error: 'Invalid booking UUID format.' }));
+    }
+
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, userId: req.user.id }
+    });
+
+    if (!booking) {
+      return res.status(404).json(withTimestamp({ error: 'Booking record not found.' }));
+    }
+
+    if (booking.status === 'CANCELED') {
+      return res.json(
+        withTimestamp({
+          status: 'CANCELED',
+          alreadyCanceled: true,
+          booking
+        })
+      );
+    }
+
+    if (booking.status === 'FAILED') {
+      return res.status(400).json(withTimestamp({ error: 'Failed payment attempts cannot be canceled.' }));
+    }
+
+    await prisma.booking.updateMany({
+      where: { id: booking.id, userId: req.user.id },
+      data: { status: 'CANCELED' }
+    });
+
+    if (booking.bookingType === 'GUIDE') {
+      const slotWhere = UUID_REGEX.test(booking.referenceId)
+        ? {
+            OR: [{ bookingId: booking.id }, { id: booking.referenceId }],
+            bookedByUserId: req.user.id
+          }
+        : {
+            bookingId: booking.id,
+            bookedByUserId: req.user.id
+          };
+
+      await prisma.guideSlot.updateMany({
+        where: slotWhere,
+        data: {
+          isBooked: false,
+          bookedByUserId: null,
+          bookingId: null,
+          bookedAt: null
+        }
+      });
+    }
+
+    const updated = await prisma.booking.findUnique({ where: { id: booking.id } });
+    return res.json(
+      withTimestamp({
+        status: updated.status,
+        booking: updated
+      })
+    );
+  } catch (err) {
+    next(err);
+  }
 });
 
 // GET /api/checkout/my-bookings
 router.get('/my-bookings', requireAuth, async (req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+
   try {
     const statusFilter = cleanString(req.query.status);
     const typeFilter = cleanString(req.query.type);
     const page = parseSafeInt(req.query.page, 1, 1, 50);
-    const limit = parseSafeInt(req.query.limit, 20, 1, 50);
+    const limit = parseSafeInt(req.query.limit, 50, 1, 100);
 
     const rawBookings = await prisma.booking.findMany({
       where: { userId: req.user.id },
       orderBy: { createdAt: 'desc' }
     });
 
+    const guideSlotIds = rawBookings
+      .filter((b) => b.bookingType === 'GUIDE' && UUID_REGEX.test(b.referenceId))
+      .map((b) => b.referenceId);
+
+    const slots = guideSlotIds.length
+      ? await prisma.guideSlot.findMany({
+          where: { id: { in: guideSlotIds } },
+          include: { guide: true }
+        })
+      : [];
+    const slotById = new Map(slots.map((s) => [s.id, s]));
+
     const processed = rawBookings
       .filter((b) => isNullOrWhitespace(statusFilter) || equalsIgnoreCase(b.status, statusFilter))
       .filter((b) => isNullOrWhitespace(typeFilter) || equalsIgnoreCase(b.bookingType, typeFilter))
-      .map((b) => ({
-        id: b.id,
-        bookingType: b.bookingType,
-        referenceId: b.referenceId,
-        gatewayPaymentId: b.stripeSessionId,
-        amountPaidInr: b.amountPaid,
-        formattedAmount: formatCurrency(b.amountPaid, 'INR'),
-        status: b.status,
-        createdAt: b.createdAt.toISOString()
-      }));
+      .map((b) => {
+        const slot = b.bookingType === 'GUIDE' ? slotById.get(b.referenceId) : null;
+        const title = slot
+          ? `Local Guide: ${slot.guide.fullName} (${slot.guide.city})`
+          : `${b.bookingType} Booking — ${b.referenceId}`;
+        const subtitle = slot
+          ? `${slot.slotDate} · ${slot.startTime} – ${slot.endTime} (${slot.durationHours}h)`
+          : `Reference: ${b.referenceId}`;
+
+        return {
+          id: b.id,
+          bookingType: b.bookingType,
+          referenceId: b.referenceId,
+          title,
+          subtitle,
+          gatewayPaymentId: b.stripeSessionId,
+          amountPaidInr: b.amountPaid,
+          formattedAmount: formatCurrency(b.amountPaid, 'INR'),
+          status: b.status,
+          canCancel: b.status === 'CONFIRMED' || b.status === 'PENDING',
+          createdAt: b.createdAt.toISOString()
+        };
+      });
 
     const startIndex = (page - 1) * limit;
     const paginated = processed.slice(startIndex, startIndex + limit);

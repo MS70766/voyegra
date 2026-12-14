@@ -77,7 +77,7 @@ router.get('/cities', async (_req, res, next) => {
 });
 
 // GET /api/catalog/flights?from=Delhi&to=Mumbai&date=2026-12-20&travelClass=Economy&passengers=1
-router.get('/flights', requireAuth, async (req, res, next) => {
+router.get('/flights', async (req, res, next) => {
   try {
     await connectMongo();
     const from = cleanString(req.query.from);
@@ -137,7 +137,7 @@ router.get('/flights', requireAuth, async (req, res, next) => {
 });
 
 // GET /api/catalog/hotels?city=Udaipur&minStars=3&nights=2
-router.get('/hotels', requireAuth, async (req, res, next) => {
+router.get('/hotels', async (req, res, next) => {
   try {
     await connectMongo();
     const city = cleanString(req.query.city);

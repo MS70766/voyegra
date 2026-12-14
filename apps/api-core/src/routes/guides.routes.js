@@ -45,7 +45,7 @@ function formatSlot(slot) {
 }
 
 // GET /api/guides?city=Vadodara&language=Hindi&date=2026-12-20&page=1&limit=20
-router.get('/', requireAuth, async (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const cityFilter = cleanString(req.query.city);
     const languageFilter = cleanString(req.query.language);

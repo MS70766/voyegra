@@ -1,9 +1,9 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
-import dotenv from 'dotenv';
+import { rateLimit } from 'express-rate-limit';
 import mongoose from 'mongoose';
 
 import { prisma, connectMongo } from './config/db.js';
@@ -16,7 +16,6 @@ import guideRoutes from './routes/guides.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { withTimestamp } from './utils/helpers.js';
 
-dotenv.config();
 
 const app = express();
 
@@ -42,6 +41,17 @@ const authLimiter = rateLimit({
   max: 15,
   message: withTimestamp({ error: 'Too many authentication attempts. Please try again in a minute.' })
 });
+app.get(['/', '/api'], (_req, res) => {
+  res.json(
+    withTimestamp({
+      service: 'voyegra-api-core',
+      status: 'running',
+      frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+      endpoints: ['/api/health', '/api/auth/login', '/api/auth/register', '/api/catalog/flights', '/api/catalog/hotels', '/api/checkout/create-session', '/api/pins', '/api/guides']
+    })
+  );
+});
+
 app.use('/api/auth', authLimiter);
 
 // 5. Health Check & Application Routes
@@ -54,6 +64,8 @@ app.get('/api/health', async (_req, res, next) => {
     next(err);
   }
 });
+
+
 
 app.use('/api/auth', authRoutes);
 app.use('/api/catalog', catalogRoutes);
