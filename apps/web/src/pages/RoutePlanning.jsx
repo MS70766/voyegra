@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
+import { aiApi } from '@/lib/apiClient';
 const templates = [
     {
         id: 'paris-3days',
