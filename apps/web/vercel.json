@@ -5,11 +5,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://voyegra-api.vercel.app/api/:path*"
+      "destination": "https://voyegra.vercel.app/api/:path*"
     },
     {
       "source": "/ai/:path*",
-      "destination": "https://voyegra-ai.vercel.app/:path*"
+      "destination": "https://voyegra-mqho.vercel.app/:path*"
     },
     {
       "source": "/(.*)",
