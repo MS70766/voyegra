@@ -11,6 +11,8 @@ import authRoutes from './routes/auth.routes.js';
 import catalogRoutes from './routes/catalog.routes.js';
 import checkoutRoutes from './routes/checkout.routes.js';
 import webhookRoutes from './routes/webhooks.routes.js';
+import pinRoutes from './routes/pins.routes.js';
+import guideRoutes from './routes/guides.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { withTimestamp } from './utils/helpers.js';
 
@@ -18,10 +20,10 @@ dotenv.config();
 
 const app = express();
 
-// 1. Raw body parser strictly for MockGateway webhook signature verification (must come BEFORE express.json)
+// 1. Raw body parser strictly for MockGateway webhook signature verification
 app.use('/api/webhooks', express.raw({ type: 'application/json' }), webhookRoutes);
 
-// 2. Security & CORS (credentials: true is mandatory for HttpOnly cookies)
+// 2. Security & CORS
 app.use(helmet());
 app.use(
   cors({
@@ -56,8 +58,10 @@ app.get('/api/health', async (_req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/catalog', catalogRoutes);
 app.use('/api/checkout', checkoutRoutes);
+app.use('/api/pins', pinRoutes);
+app.use('/api/guides', guideRoutes);
 
-// 6. Structured JSON 404 Catch-All & Global Error Handler (Must be last)
+// 6. Structured JSON 404 Catch-All & Global Error Handler
 app.use((_req, res) => {
   res.status(404).json(withTimestamp({ error: 'Endpoint not found.' }));
 });
@@ -69,7 +73,6 @@ if (!process.env.VERCEL) {
     console.log(`Voyegra API Core running at http://localhost:${PORT}`);
   });
 
-  // Prevent silent duplicate-instance collisions on the same port
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
       console.error(`Port ${PORT} is already in use by another running instance. Exiting.`);
@@ -78,7 +81,6 @@ if (!process.env.VERCEL) {
     throw err;
   });
 
-  // Graceful database cleanup on shutdown
   const shutdown = async () => {
     server.close(async () => {
       await prisma.$disconnect();
