@@ -52,7 +52,6 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
         'london',
         'rome',
         'sydney',
-        'cape-town'
     ]);
     const [dbMonumentPlaces, setDbMonumentPlaces] = useState([]);
     useEffect(() => {
@@ -221,7 +220,7 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
             const isSelected = selectedLocations.some(loc => loc.id === place.id);
             const isSaved = savedLocations.some(loc => loc.name === place.name);
             const isSearchMatch = Boolean(normalizedSearch);
-            const showAsSelected = isSelected || isSaved || isSearchMatch;
+            const showAsSelected = (mode === 'plan' && isSelected) || isSearchMatch;
             const showSummary = (event) => {
                 const { clientX: x, clientY: y } = event.originalEvent || {};
                 if (typeof x === 'number' && typeof y === 'number') {

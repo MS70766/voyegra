@@ -38,32 +38,54 @@ export default function Location() {
             })
             .catch(() => {});
 
+                const isCleanCoord = (lat, lng, country = '') => {
+            const la = Number(lat);
+            const ln = Number(lng);
+            if (!Number.isFinite(la) || !Number.isFinite(ln)) return false;
+            if (Math.abs(la) > 60) return false;
+            if (String(country).toLowerCase().includes('india') && (la < 6 || la > 38 || ln < 68 || ln > 98)) return false;
+            return true;
+        };
+
         const syncSavedPlaces = async () => {
-            const local = getSavedPlaces().map((place) => ({
-                id: place.id,
-                name: place.name,
-                country: place.country,
-                lat: place.lat,
-                lng: place.lng,
-                description: place.description,
-                category: place.category,
-                savedAt: new Date(place.savedAt)
-            }));
+            const rawLocal = getSavedPlaces();
+            rawLocal.forEach((p) => {
+                if (!isCleanCoord(p.lat, p.lng, p.country)) removeSavedPlace(p.id);
+            });
+            const local = getSavedPlaces()
+                .filter((place) => isCleanCoord(place.lat, place.lng, place.country))
+                .map((place) => ({
+                    id: place.id,
+                    name: place.name,
+                    country: place.country,
+                    lat: place.lat,
+                    lng: place.lng,
+                    description: place.description,
+                    category: place.category,
+                    savedAt: new Date(place.savedAt)
+                }));
             setSavedLocations(local);
             if (isAuthenticated) {
                 try {
                     const pinRes = await coreApi.get('/pins');
-                    const dbPins = (pinRes.pins || []).map((p) => ({
-                        id: p.id,
-                        remoteId: p.id,
-                        name: p.title,
-                        country: p.country || 'India',
-                        lat: p.latitude,
-                        lng: p.longitude,
-                        description: p.notes || `${p.city || 'India'} (${p.category})`,
-                        category: p.category,
-                        savedAt: new Date(p.createdAt)
-                    }));
+                    const dbPins = [];
+                    for (const p of (pinRes.pins || [])) {
+                        if (!isCleanCoord(p.latitude, p.longitude, p.country)) {
+                            coreApi.del(`/pins/${p.id}`).catch(() => {});
+                            continue;
+                        }
+                        dbPins.push({
+                            id: p.id,
+                            remoteId: p.id,
+                            name: p.title,
+                            country: p.country || 'India',
+                            lat: p.latitude,
+                            lng: p.longitude,
+                            description: p.notes || `${p.city || 'India'} (${p.category})`,
+                            category: p.category,
+                            savedAt: new Date(p.createdAt)
+                        });
+                    }
                     setSavedLocations([...dbPins, ...local]);
                 } catch {}
             }
@@ -113,7 +135,7 @@ export default function Location() {
     };
     const removeLocation = (id) => {
         removeSavedPlace(id);
-        coreApi.del(/pins/).catch(() => {});
+        coreApi.del(`/pins/${id}`).catch(() => {});
         setSavedLocations(prev => prev.filter(loc => loc.id !== id));
         toast({
             title: 'Location removed',
@@ -191,11 +213,11 @@ export default function Location() {
         <div className="container mx-auto px-6 lg:px-8">
           <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
             <div className="flex gap-4">
-              <Button variant={mapMode === 'explore' ? 'default' : 'outline'} onClick={() => setMapMode('explore')} className="bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90">
+              <Button variant={mapMode === 'explore' ? 'default' : 'outline'} onClick={() => { setMapMode('explore'); setSelectedLocations([]); }} className="bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90">
                 <Search className="h-4 w-4 mr-2"/>
                 Explore Mode
               </Button>
-              <Button variant={mapMode === 'plan' ? 'default' : 'outline'} onClick={() => setMapMode('plan')} className="bg-gradient-to-r from-emerald to-emerald-dark hover:opacity-90">
+              <Button variant={mapMode === 'plan' ? 'default' : 'outline'} onClick={() => { setMapMode('plan'); setSelectedLocations([]); }} className="bg-gradient-to-r from-emerald to-emerald-dark hover:opacity-90">
                 <MapPin className="h-4 w-4 mr-2"/>
                 Plan Mode
               </Button>

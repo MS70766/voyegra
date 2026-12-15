@@ -108,18 +108,6 @@ export const touristPlaces = [
         category: 'Coastal'
     },
     {
-        id: 'cape-town',
-        name: 'Cape Town, South Africa',
-        lat: -33.9249,
-        lng: 18.4241,
-        country: 'South Africa',
-        bestTime: 'Nov - Mar',
-        highlights: ['Table Mountain', 'V&A Waterfront', 'Robben Island'],
-        description: 'Coastal city with dramatic landscapes and nearby wine regions.',
-        rating: 4.8,
-        category: 'Nature'
-    },
-    {
         id: 'singapore',
         name: 'Singapore',
         lat: 1.3521,
@@ -142,18 +130,6 @@ export const touristPlaces = [
         description: 'Historic crossroads where European and Asian cultures meet.',
         rating: 4.8,
         category: 'Cultural'
-    },
-    {
-        id: 'cairo',
-        name: 'Cairo, Egypt',
-        lat: 30.0444,
-        lng: 31.2357,
-        country: 'Egypt',
-        bestTime: 'Oct - Apr',
-        highlights: ['Pyramids of Giza', 'Egyptian Museum', 'Nile River'],
-        description: 'Gateway to ancient wonders, lively markets, and Nile-side history.',
-        rating: 4.6,
-        category: 'Ancient History'
     },
     {
         id: 'amsterdam',
