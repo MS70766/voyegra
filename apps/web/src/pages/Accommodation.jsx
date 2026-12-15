@@ -508,7 +508,7 @@ export default function Accommodation() {
           </CardContent>
         </Card>
 
-        {isLoadingHotels && visibleHotels.length === 0 ? (
+        {isLoadingHotels ? (
           <div className="grid lg:grid-cols-3 gap-8 animate-pulse">
             <div className="lg:col-span-1 space-y-4">
               {[1, 2, 3, 4].map((n) => (
@@ -530,34 +530,6 @@ export default function Accommodation() {
                   <div className="h-80 w-full rounded-xl bg-muted/50" />
                   <div className="h-6 w-1/2 rounded bg-muted/60" />
                   <div className="h-4 w-full rounded bg-muted/40" />
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        ) : (
-        {isLoadingHotels ? (
-          <div className="grid lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-1 space-y-4">
-              {[1, 2, 3].map((n) => (
-                <Card key={n} className="glass border-0 animate-pulse">
-                  <CardContent className="p-6 flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-xl bg-muted"/>
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 bg-muted rounded w-3/4"/>
-                      <div className="h-3 bg-muted rounded w-1/2"/>
-                      <div className="h-4 bg-muted rounded w-1/3"/>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="lg:col-span-2">
-              <Card className="glass border-0 animate-pulse">
-                <div className="h-80 bg-muted rounded-t-xl"/>
-                <CardContent className="p-8 space-y-4">
-                  <div className="h-6 bg-muted rounded w-1/2"/>
-                  <div className="h-4 bg-muted rounded w-3/4"/>
-                  <div className="h-12 bg-muted rounded w-full mt-6"/>
                 </CardContent>
               </Card>
             </div>

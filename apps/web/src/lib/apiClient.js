@@ -1,6 +1,7 @@
 const API_BASE = (import.meta.env.VITE_API_BASE || '/api').trim();
 const AI_BASE = (import.meta.env.VITE_AI_BASE || '/ai').trim();
 
+const AUTH_TOKEN_KEY = 'voyegra_auth_token';
 const getResponseCache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -18,6 +19,26 @@ export function formatInr(amount) {
   }).format(Math.round(num));
 }
 
+export function getStoredAuthToken() {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredAuthToken(token) {
+  try {
+    if (token) {
+      localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
 function isCacheableGet(path) {
   return path.startsWith('/catalog/') || path.startsWith('/guides') || path.startsWith('/monuments');
 }
@@ -33,8 +54,10 @@ async function request(baseUrl, path, options = {}) {
     }
   }
 
+  const token = getStoredAuthToken();
   const headers = {
     'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
 

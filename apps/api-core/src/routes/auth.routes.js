@@ -34,6 +34,7 @@ function setAuthCookie(res, userId) {
     sameSite: isProd ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000
   });
+  return token;
 }
 
 router.post('/register', validate(registerSchema), async (req, res, next) => {
@@ -59,8 +60,9 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
       }
     }).catch(() => {});
 
-    setAuthCookie(res, user.id);
+    const token = setAuthCookie(res, user.id);
     return res.status(201).json({
+      token,
       user: { id: user.id, fullName: user.fullName, email: user.email }
     });
   } catch (err) {
@@ -90,8 +92,9 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
       }
     }).catch(() => {});
 
-    setAuthCookie(res, user.id);
+    const token = setAuthCookie(res, user.id);
     return res.json({
+      token,
       user: { id: user.id, fullName: user.fullName, email: user.email }
     });
   } catch (err) {
