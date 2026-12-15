@@ -578,9 +578,61 @@ export default function BookGuide() {
                           <Label htmlFor="interests">Your Interests</Label>
                           <Textarea id="interests" placeholder="What interests you most? (culture, food, adventure, etc.)" value={formData.interests} onChange={(e) => handleInputChange('interests', e.target.value)}/>
                         </div>
-                        <Button type="button" className="w-full bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={activateAssistant}>
-                          {assistantActive ? 'Restart AI Assistant' : 'Activate AI Assistant'}
-                        </Button>
+                        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                          <Button type="button" className="flex-1 bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={activateAssistant}>
+                            {assistantActive ? 'Restart AI Assistant' : 'Activate AI Assistant'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={isListening ? 'destructive' : 'outline'}
+                            className="border-sapphire/40"
+                            onClick={() => {
+                              setVoiceEnabled(true);
+                              if (!formData.destination.trim()) {
+                                const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+                                if (!SpeechRec) {
+                                  setAssistantError('Voice input requires Chrome or Edge. Type a destination above or use text chat.');
+                                  return;
+                                }
+                                try {
+                                  const rec = new SpeechRec();
+                                  rec.lang = 'en-IN';
+                                  setIsListening(true);
+                                  setAssistantError('');
+                                  rec.onresult = async (ev) => {
+                                    const spoken = (ev.results?.[0]?.[0]?.transcript || '').trim();
+                                    if (!spoken) return;
+                                    handleInputChange('destination', spoken);
+                                    setAssistantActive(true);
+                                    setAssistantLoading(true);
+                                    setAssistantMessages([{ role: 'traveler', text: spoken }]);
+                                    try {
+                                      const r = await aiApi.post('/ask', { question: spoken, city: spoken });
+                                      const ans = r.answer || 'No details returned.';
+                                      setAssistantMessages((prev) => [...prev, { role: 'assistant', text: ans }]);
+                                      speakAssistantText(ans);
+                                    } catch (err) {
+                                      setAssistantMessages((prev) => [...prev, { role: 'assistant', text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}` }]);
+                                    } finally {
+                                      setAssistantLoading(false);
+                                    }
+                                  };
+                                  rec.onerror = () => setIsListening(false);
+                                  rec.onend = () => setIsListening(false);
+                                  rec.start();
+                                } catch {
+                                  setIsListening(false);
+                                }
+                              } else {
+                                if (!assistantActive) activateAssistant();
+                                toggleVoiceInput();
+                              }
+                            }}
+                          >
+                            {isListening ? <MicOff className="h-4 w-4 mr-1.5 animate-pulse"/> : <Mic className="h-4 w-4 mr-1.5 text-sapphire"/>}
+                            {isListening ? 'Listening...' : 'Voice Guide'}
+                          </Button>
+                        </div>
                         {assistantError && <p role="alert" className="text-sm text-destructive">{assistantError}</p>}
 
                         {assistantActive && (<div className="rounded-xl border border-sapphire/20 bg-gradient-to-br from-sapphire/5 to-emerald/5 p-4 space-y-4" aria-live="polite">

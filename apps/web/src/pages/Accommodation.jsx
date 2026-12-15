@@ -12,7 +12,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { formatPrice } from '@/lib/currency';
 import { touristPlaces } from '@/lib/tourist-places';
 import { addBooking } from '@/lib/demo-storage';
-import { coreApi } from '@/lib/apiClient';
+import { coreApi, formatInr } from '@/lib/apiClient';
 import tokyoImage from '@/assets/destinations/tokyo.webp';
 import romeImage from '@/assets/destinations/rome.webp';
 import athensImage from '@/assets/destinations/athens.webp';
@@ -374,9 +374,9 @@ export default function Accommodation() {
                     <div className="p-4 bg-muted/50 rounded-lg space-y-2">
                       <p className="font-semibold text-lg">{visibleHotels[selectedHotel].name}</p>
                       <p className="text-sm text-muted-foreground">{visibleHotels[selectedHotel].location}</p>
-                      <p className="text-sm">Check-in: <strong>{bookingDetails.checkInDate}</strong> · Check-out: <strong>{bookingDetails.checkOutDate}</strong> ({calculateNights()} night{calculateNights() > 1 ? 's' : ''}, {bookingDetails.guests} guest{bookingDetails.guests > 1 ? 's' : ''})</p>
+                      <p className="text-sm">Check-in: <strong>{bookingDetails.checkInDate}</strong> · Check-out: <strong>{bookingDetails.checkOutDate}</strong> ({calculateNights()} night{calculateNights() > 1 ? 's' : ''}, {Math.max(1, Number(bookingDetails.guests) || 1)} guest{(Number(bookingDetails.guests) || 1) > 1 ? 's' : ''})</p>
                       <p className="text-2xl font-bold text-emerald pt-2">
-                        {formatPrice(visibleHotels[selectedHotel].price * calculateNights(), visibleHotels[selectedHotel].location)}
+                        {formatInr((visibleHotels[selectedHotel].pricePerNightInr || Math.round(visibleHotels[selectedHotel].price * 82)) * calculateNights() * Math.max(1, Number(bookingDetails.guests) || 1))}
                       </p>
                     </div>
                     <div className="flex gap-4">
@@ -387,11 +387,12 @@ export default function Accommodation() {
                         }
                         try {
                           const h = visibleHotels[selectedHotel];
-                          const amountInr = (h.pricePerNightInr || Math.round(h.price * 82)) * calculateNights();
+                          const guestCount = Math.max(1, Number(bookingDetails.guests) || 1);
+                          const amountInr = (h.pricePerNightInr || Math.round(h.price * 82)) * calculateNights() * guestCount;
                           const s = await coreApi.post('/checkout/create-session', {
                             bookingType: 'HOTEL',
                             referenceId: `${h.name} (${h.location.split(',')[0]})`,
-                            itemName: `${h.name} - ${h.location} (${calculateNights()} nights)`,
+                            itemName: `${h.name} - ${h.location} (${calculateNights()} nights, ${guestCount} guest${guestCount > 1 ? 's' : ''})`,
                             amountInr
                           });
                           localStorage.setItem('voyegra_last_booking_id', s.bookingId);
@@ -448,18 +449,23 @@ export default function Accommodation() {
 
                     <div>
                       <Label htmlFor="guests">Number of Guests *</Label>
-                      <Input id="guests" type="number" min="1" max="10" value={bookingDetails.guests} onChange={(e) => setBookingDetails(prev => ({ ...prev, guests: parseInt(e.target.value) }))} required/>
+                      <Input id="guests" type="number" min="1" max="10" value={bookingDetails.guests} onChange={(e) => setBookingDetails(prev => ({ ...prev, guests: Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1)) }))} required/>
                     </div>
 
-                    {bookingDetails.checkInDate && bookingDetails.checkOutDate && (<div className="bg-emerald/10 border border-emerald/20 rounded-lg p-4">
+                    {bookingDetails.checkInDate && bookingDetails.checkOutDate && (() => {
+                      const guestCount = Math.max(1, Number(bookingDetails.guests) || 1);
+                      const perNightInr = visibleHotels[selectedHotel].pricePerNightInr || Math.round(visibleHotels[selectedHotel].price * 82);
+                      const totalInr = perNightInr * calculateNights() * guestCount;
+                      return (<div className="bg-emerald/10 border border-emerald/20 rounded-lg p-4">
                         <p className="text-sm text-muted-foreground mb-2">Estimated Cost:</p>
                         <p className="text-2xl font-bold text-emerald">
-                          {formatPrice(visibleHotels[selectedHotel].price * calculateNights(), visibleHotels[selectedHotel].location)}
+                          {formatInr(totalInr)}
                         </p>
                         <p className="text-xs text-muted-foreground mt-2">
-                          {calculateNights()} night{calculateNights() > 1 ? 's' : ''} × {formatPrice(visibleHotels[selectedHotel].price, visibleHotels[selectedHotel].location)}/night
+                          {calculateNights()} night{calculateNights() > 1 ? 's' : ''} × {guestCount} guest{guestCount > 1 ? 's' : ''} × {formatInr(perNightInr)}/night/guest
                         </p>
-                      </div>)}
+                      </div>);
+                    })()}
 
                     <div className="flex gap-4 pt-4">
                       <Button type="submit" className="flex-1 bg-gradient-to-r from-emerald to-emerald-dark hover:opacity-90 py-6">
