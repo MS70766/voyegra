@@ -61,7 +61,7 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
             .then((res) => {
                 if (!active || !Array.isArray(res.monuments)) return;
                 const mapped = res.monuments
-                    .filter((m) => Number.isFinite(Number(m.latitude)) && Number.isFinite(Number(m.longitude)) && (Number(m.latitude) !== 0 || Number(m.longitude) !== 0))
+                    .filter((m) => { const la = Number(m.latitude); const ln = Number(m.longitude); return Number.isFinite(la) && Number.isFinite(ln) && la >= 6 && la <= 38 && ln >= 68 && ln <= 98; })
                     .map((m) => ({
                         id: `db-${m.monumentSlug}`,
                         name: `${m.monumentName}, ${m.city}`,

@@ -107,17 +107,43 @@ export default function BookGuide() {
     const [assistantError, setAssistantError] = useState('');
     const [assistantLoading, setAssistantLoading] = useState(false);
     const [isListening, setIsListening] = useState(false);
-    const [voiceEnabled, setVoiceEnabled] = useState(true);
+    const [formatStyle, setFormatStyle] = useState('points');
+    const [speakingIdx, setSpeakingIdx] = useState(null);
 
-    const speakAssistantText = (text) => {
-        if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const stopSpeech = () => {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
+        setSpeakingIdx(null);
+    };
+
+    const toggleSpeakMessage = (text, idx) => {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+            setAssistantError('Audio speech synthesis is not supported in this browser.');
+            return;
+        }
+        if (speakingIdx === idx) {
+            stopSpeech();
+            return;
+        }
         try {
             window.speechSynthesis.cancel();
-            const clean = String(text || '').replace(/[*#•]/g, '').slice(0, 600);
+            const clean = String(text || '')
+                .replace(/[*#•]/g, '')
+                .replace(/^\s*-\s*/gm, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            if (!clean) return;
             const utter = new SpeechSynthesisUtterance(clean);
-            utter.rate = 1.02;
+            utter.lang = 'en-IN';
+            utter.rate = 0.98;
+            utter.onend = () => setSpeakingIdx(null);
+            utter.onerror = () => setSpeakingIdx(null);
+            setSpeakingIdx(idx);
             window.speechSynthesis.speak(utter);
-        } catch {}
+        } catch {
+            setSpeakingIdx(null);
+        }
     };
 
     const toggleVoiceInput = () => {
@@ -172,58 +198,65 @@ export default function BookGuide() {
     const handleInputChange = (field, value) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
-    const activateAssistant = async () => {
+    const fetchUpscGuide = async (dest, customQuestion, requestedStyle) => {
+        const styleToUse = requestedStyle || formatStyle;
+        const promptQuestion = customQuestion ||
+            `Provide verified UPSC heritage archive details for ${dest}${formData.interests.trim() ? ` focusing on ${formData.interests.trim()}` : ''}`;
+        return aiApi.post('/ask', {
+            question: promptQuestion,
+            city: dest,
+            formatStyle: styleToUse,
+            strictUpscOnly: true
+        });
+    };
+
+    const activateAssistant = async (overrideStyle) => {
         const dest = formData.destination.trim();
         if (!dest) {
             setAssistantError('Add a destination so your assistant can tailor its suggestions.');
             return;
         }
+        stopSpeech();
         setAssistantError('');
         setAssistantActive(true);
         setAssistantLoading(true);
         setAssistantMessages([{
-                role: 'assistant',
-                text: `Searching Voyegra's verified database for ${dest}...`
-            }]);
+            role: 'assistant',
+            text: `Retrieving verified UPSC heritage records for ${dest}...`
+        }]);
         try {
-            const res = await aiApi.post('/ask', {
-                question: `Give a helpful heritage, sightseeing, and travel guide for ${dest} (${formData.duration || 'multi-day'} trip${formData.interests.trim() ? `, interests: ${formData.interests.trim()}` : ''})`,
-                city: dest
-            });
+            const res = await fetchUpscGuide(dest, '', overrideStyle);
             setAssistantMessages([{
-                    role: 'assistant',
-                    text: res.answer || `Your ${dest} assistant is ready. Ask about monuments, hotels, flights, or local food!`
-                }]);
-        }
-        catch (err) {
+                role: 'assistant',
+                text: res.answer || `No verified UPSC archive entry found for ${dest}.`
+            }]);
+        } catch (err) {
             setAssistantMessages([{
-                    role: 'assistant',
-                    text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine on port 8000.'}`
-                }]);
-        }
-        finally {
+                role: 'assistant',
+                text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}`
+            }]);
+        } finally {
             setAssistantLoading(false);
         }
     };
+
     const sendAssistantMessage = async () => {
         const question = assistantInput.trim();
         if (!question || assistantLoading)
             return;
+        stopSpeech();
         const dest = formData.destination.trim();
         setAssistantMessages(prev => [...prev, { role: 'traveler', text: question }]);
         setAssistantInput('');
         setAssistantLoading(true);
         try {
-            const res = await aiApi.post('/ask', {
-                question: dest && !question.toLowerCase().includes(dest.toLowerCase()) ? `${question} in ${dest}` : question,
-                city: dest
-            });
-            const replyText = res.answer || 'No details returned.'; setAssistantMessages(prev => [...prev, { role: 'assistant', text: replyText }]); speakAssistantText(replyText);
-        }
-        catch (err) {
+            const scopedQuestion = dest && !question.toLowerCase().includes(dest.toLowerCase()) ? `${question} (${dest})` : question;
+            const res = await fetchUpscGuide(dest, scopedQuestion, formatStyle);
+            const replyText = res.answer || 'No verified UPSC archive entry found.';
+            setAssistantMessages(prev => [...prev, { role: 'assistant', text: replyText }]);
+        } catch (err) {
             setAssistantMessages(prev => [...prev, { role: 'assistant', text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}` }]);
-        }
-        finally {
+        } finally {
             setAssistantLoading(false);
         }
     };
@@ -578,87 +611,98 @@ export default function BookGuide() {
                           <Label htmlFor="interests">Your Interests</Label>
                           <Textarea id="interests" placeholder="What interests you most? (culture, food, adventure, etc.)" value={formData.interests} onChange={(e) => handleInputChange('interests', e.target.value)}/>
                         </div>
-                        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-                          <Button type="button" className="flex-1 bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={activateAssistant}>
-                            {assistantActive ? 'Restart AI Assistant' : 'Activate AI Assistant'}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={isListening ? 'destructive' : 'outline'}
-                            className="border-sapphire/40"
-                            onClick={() => {
-                              setVoiceEnabled(true);
-                              if (!formData.destination.trim()) {
-                                const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-                                if (!SpeechRec) {
-                                  setAssistantError('Voice input requires Chrome or Edge. Type a destination above or use text chat.');
-                                  return;
-                                }
-                                try {
-                                  const rec = new SpeechRec();
-                                  rec.lang = 'en-IN';
-                                  setIsListening(true);
-                                  setAssistantError('');
-                                  rec.onresult = async (ev) => {
-                                    const spoken = (ev.results?.[0]?.[0]?.transcript || '').trim();
-                                    if (!spoken) return;
-                                    handleInputChange('destination', spoken);
-                                    setAssistantActive(true);
-                                    setAssistantLoading(true);
-                                    setAssistantMessages([{ role: 'traveler', text: spoken }]);
-                                    try {
-                                      const r = await aiApi.post('/ask', { question: spoken, city: spoken });
-                                      const ans = r.answer || 'No details returned.';
-                                      setAssistantMessages((prev) => [...prev, { role: 'assistant', text: ans }]);
-                                      speakAssistantText(ans);
-                                    } catch (err) {
-                                      setAssistantMessages((prev) => [...prev, { role: 'assistant', text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}` }]);
-                                    } finally {
-                                      setAssistantLoading(false);
-                                    }
-                                  };
-                                  rec.onerror = () => setIsListening(false);
-                                  rec.onend = () => setIsListening(false);
-                                  rec.start();
-                                } catch {
-                                  setIsListening(false);
-                                }
-                              } else {
-                                if (!assistantActive) activateAssistant();
-                                toggleVoiceInput();
-                              }
-                            }}
-                          >
-                            {isListening ? <MicOff className="h-4 w-4 mr-1.5 animate-pulse"/> : <Mic className="h-4 w-4 mr-1.5 text-sapphire"/>}
-                            {isListening ? 'Listening...' : 'Voice Guide'}
+                        <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-between gap-2 rounded-lg border border-sapphire/20 bg-background/60 px-3 py-2">
+                            <span className="text-xs font-medium text-muted-foreground">Presentation Pattern:</span>
+                            <div className="flex gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={formatStyle === 'points' ? 'default' : 'outline'}
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  setFormatStyle('points');
+                                  if (assistantActive && formData.destination.trim()) activateAssistant('points');
+                                }}
+                              >
+                                Point-wise
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={formatStyle === 'storyline' ? 'default' : 'outline'}
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  setFormatStyle('storyline');
+                                  if (assistantActive && formData.destination.trim()) activateAssistant('storyline');
+                                }}
+                              >
+                                Storyline
+                              </Button>
+                            </div>
+                          </div>
+
+                          <Button type="button" className="w-full bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={() => activateAssistant(formatStyle)}>
+                            {assistantActive ? 'Refresh UPSC Guide' : 'Activate AI Assistant'}
                           </Button>
                         </div>
                         {assistantError && <p role="alert" className="text-sm text-destructive">{assistantError}</p>}
 
-                        {assistantActive && (<div className="rounded-xl border border-sapphire/20 bg-gradient-to-br from-sapphire/5 to-emerald/5 p-4 space-y-4" aria-live="polite">
-                            <div className="flex items-center gap-2">
-                              <Bot className="h-5 w-5 text-sapphire"/>
-                              <div>
-                                <p className="font-semibold text-sm">Your trip assistant is active</p>
-                                <p className="text-xs text-muted-foreground">Personalized demo guidance for {formData.destination}</p>
+                        {assistantActive && (<div className="rounded-xl border border-sapphire/20 bg-gradient-to-br from-sapphire/5 to-emerald/5 p-4 space-y-4" aria-live="polite" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Bot className="h-5 w-5 text-sapphire"/>
+                                <div>
+                                  <p className="font-semibold text-sm">Verified UPSC Heritage Guide — {formData.destination}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {formatStyle === 'storyline' ? 'Storyline Pattern' : 'Point-wise Pattern'} · Strictly grounded in UPSC archive
+                                  </p>
+                                </div>
                               </div>
                             </div>
-                            <div className="max-h-64 overflow-y-auto space-y-3 rounded-lg bg-background/70 p-3">
-                              {assistantMessages.map((message, index) => (<div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-4 bg-muted'}`}>
-                                  <p className="font-medium text-xs mb-1">{message.role === 'traveler' ? 'You' : 'Voyagera Assistant'}</p>
-                                  <p>{message.text}</p>
-                                </div>))}
+                            <div className="max-h-72 overflow-y-auto space-y-3 rounded-lg bg-background/70 p-3">
+                              {assistantMessages.map((message, index) => (
+                                <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
+                                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera UPSC Guide'}</p>
+                                    {message.role === 'assistant' && !assistantLoading && (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 px-2 text-[11px] border-sapphire/40"
+                                        onClick={() => toggleSpeakMessage(message.text, index)}
+                                      >
+                                        {speakingIdx === index ? (
+                                          <><VolumeX className="h-3 w-3 mr-1 text-destructive"/> Stop Audio</>
+                                        ) : (
+                                          <><Volume2 className="h-3 w-3 mr-1 text-sapphire"/> Listen</>
+                                        )}
+                                      </Button>
+                                    )}
+                                  </div>
+                                  <div className="whitespace-pre-line leading-relaxed">{message.text}</div>
+                                </div>
+                              ))}
                             </div>
                             <div className="flex gap-2">
-                              <Input value={assistantInput} onChange={(event) => setAssistantInput(event.target.value)} onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                        event.preventDefault();
-                        sendAssistantMessage();
-                    }
-                }} placeholder="Ask about food, culture, safety, or itinerary ideas" aria-label="Ask the trip assistant"/>
-                              <Button type="button" onClick={sendAssistantMessage} disabled={!assistantInput.trim()} aria-label="Send message">Send</Button>
+                              <Input
+                                value={assistantInput}
+                                onChange={(event) => setAssistantInput(event.target.value)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    sendAssistantMessage();
+                                  }
+                                }}
+                                placeholder={`Ask about ${formData.destination} history, dynasty, or architecture...`}
+                                aria-label="Ask the UPSC heritage assistant"
+                              />
+                              <Button type="button" onClick={sendAssistantMessage} disabled={!assistantInput.trim() || assistantLoading} aria-label="Send message">
+                                {assistantLoading ? '...' : 'Send'}
+                              </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground">Suggestions are generated locally for this demo and are not live AI, navigation, or safety data.</p>
+                            <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only. Click Listen on any response to hear the written guide aloud.</p>
                           </div>)}
                       </div>
                     </div>)}

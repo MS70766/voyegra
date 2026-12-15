@@ -338,6 +338,10 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=600)
     monumentSlug: Optional[str] = Field(default="")
     city: Optional[str] = Field(default="")
+    formatStyle: Optional[str] = Field(default="points")
+    strictUpscOnly: Optional[bool] = Field(default=False)
+    formatStyle: Optional[str] = Field(default="points")
+    strictUpscOnly: Optional[bool] = Field(default=False)
 
     @field_validator("question")
     @classmethod
@@ -402,6 +406,59 @@ def health_check():
     )
 
 
+INDIAN_CITY_COORDS: dict[str, tuple[float, float]] = {
+    "ahmedabad": (23.0225, 72.5714),
+    "agra": (27.1751, 78.0421),
+    "jaipur": (26.9124, 75.7873),
+    "udaipur": (24.5854, 73.7125),
+    "delhi": (28.6139, 77.2090),
+    "new delhi": (28.6139, 77.2090),
+    "mumbai": (18.9220, 72.8347),
+    "aurangabad": (20.0258, 75.1780),
+    "hampi": (15.3350, 76.4600),
+    "thanjavur": (10.7828, 79.1318),
+    "khajuraho": (24.8318, 79.9199),
+    "konark": (19.8876, 86.0945),
+    "varanasi": (25.3176, 82.9739),
+    "mysuru": (12.3052, 76.6552),
+    "mysore": (12.3052, 76.6552),
+    "hyderabad": (17.3616, 78.4747),
+    "kolkata": (22.5448, 88.3426),
+    "amritsar": (31.6200, 74.8765),
+    "madurai": (9.9195, 78.1193),
+    "sanchi": (23.4873, 77.7363),
+    "bodh gaya": (24.6961, 84.9870),
+    "mahabalipuram": (12.6269, 80.1927),
+    "pattadakal": (15.9489, 75.8169),
+    "champaner": (22.4858, 73.5364),
+    "patan": (23.8588, 72.1014),
+    "dholavira": (23.8867, 70.2122),
+    "junagadh": (21.5222, 70.4579),
+    "somnath": (20.8880, 70.4012),
+    "dwarka": (22.2442, 68.9685),
+    "vadodara": (22.3072, 73.1812),
+}
+
+
+def resolve_india_lat_lng(coords: Any, city_name: str) -> tuple[float, float]:
+    c0 = float(coords[0]) if isinstance(coords, (list, tuple)) and len(coords) >= 2 else 0.0
+    c1 = float(coords[1]) if isinstance(coords, (list, tuple)) and len(coords) >= 2 else 0.0
+
+    # MongoDB documents may store [lat, lng] or GeoJSON [lng, lat]; normalize strictly to Indian bounds
+    if 6.0 <= c0 <= 37.5 and 68.0 <= c1 <= 97.5:
+        return round(c0, 5), round(c1, 5)
+    if 68.0 <= c0 <= 97.5 and 6.0 <= c1 <= 37.5:
+        return round(c1, 5), round(c0, 5)
+
+    city_key = clean_string(city_name).casefold()
+    if city_key in INDIAN_CITY_COORDS:
+        return INDIAN_CITY_COORDS[city_key]
+    for k, pair in INDIAN_CITY_COORDS.items():
+        if k in city_key or city_key in k:
+            return pair
+    return (22.5726, 78.9629)
+
+
 @app.get("/monuments")
 def list_monuments(city: str = Query(default="")):
     chunks = load_embedded_knowledge()
@@ -415,9 +472,7 @@ def list_monuments(city: str = Query(default="")):
         if not is_null_or_whitespace(city) and not equals_ignore_case(doc_city, city):
             continue
 
-        coords = doc.get("coordinates") or [0.0, 0.0]
-        lng = float(coords[0]) if len(coords) >= 2 else 0.0
-        lat = float(coords[1]) if len(coords) >= 2 else 0.0
+        lat, lng = resolve_india_lat_lng(doc.get("coordinates"), doc_city)
 
         if slug not in by_slug:
             by_slug[slug] = {
@@ -446,6 +501,95 @@ def ask_heritage_rag(payload: AskRequest):
     question = clean_string(payload.question)
     slug = clean_string(payload.monumentSlug)
     city = clean_string(payload.city)
+    format_style = "storyline" if clean_string(payload.formatStyle).casefold() == "storyline" else "points"
+
+    if payload.strictUpscOnly:
+        strict_key = f"upsc:{format_style}:{slug.casefold()}:{city.casefold()}:{question.casefold()}"
+        cached_upsc = answer_cache.get(strict_key)
+        if cached_upsc is not None:
+            return with_timestamp({**cached_upsc, "cacheStatus": "HIT"})
+
+        all_chunks = load_embedded_knowledge()
+        sources = retrieve_relevant_chunks(question, top_k=5, monument_slug=slug, city=city)
+        available_places = sorted({f"{c.get('monumentName')} ({c.get('city')})" for c in all_chunks if c.get("monumentName")})
+
+        if not sources:
+            no_match_text = (
+                "No matching record was found in the verified UPSC heritage archive for that query.\n\n"
+                "Available destinations in the UPSC archive:\n"
+                + "\n".join([f"- {p}" for p in available_places[:12]])
+            )
+            res_obj = {
+                "intent": "UPSC_STRICT",
+                "formatStyle": format_style,
+                "question": question,
+                "answer": no_match_text,
+                "sources": [],
+            }
+            return with_timestamp({**res_obj, "cacheStatus": "MISS"})
+
+        context_blocks = "\n\n".join(
+            [
+                f"[{idx + 1}] Monument: {s['monumentName']} | City: {s['city']}, {s['state']} | Dynasty/Period: {s['dynastyPeriod']}\n"
+                f"Archive Facts: {s['content']}"
+                for idx, s in enumerate(sources)
+            ]
+        )
+
+        style_instruction = (
+            "Present the response strictly in a clear POINT-WISE bullet list format (each point on its own line starting with '- '). "
+            "Cover: Monument & Location, Dynasty/Historical Period, Architectural Features, and Cultural/Historical Significance."
+            if format_style == "points"
+            else "Present the response strictly as a cohesive, chronological STORYLINE narrative (2 to 3 short paragraphs) "
+            "walking the traveler through the monument's origin, dynasty/patronage, architecture, and historical legacy."
+        )
+
+        prompt = (
+            "You are Voyegra's Verified Indian Heritage Guide. "
+            "CRITICAL RULE: Use ONLY the facts explicitly written in the VERIFIED UPSC KNOWLEDGE ARCHIVE below. "
+            "Do NOT use any outside knowledge, do NOT invent facts, and do NOT mention hotels, flights, or external sites. "
+            "Do NOT use markdown asterisks (**).\n"
+            f"{style_instruction}\n\n"
+            f"VERIFIED UPSC KNOWLEDGE ARCHIVE:\n{context_blocks}\n\n"
+            f"USER REQUEST: {question}"
+        )
+
+        answer_text = generate_gemini_text(prompt, json_mode=False)
+        if is_null_or_whitespace(answer_text):
+            if format_style == "storyline":
+                story_parts = [
+                    f"In {s['city']}, {s['state']}, stands {s['monumentName']}, dating to the {s['dynastyPeriod']}. {s['content']}"
+                    for s in sources[:3]
+                ]
+                answer_text = "\n\n".join(story_parts)
+            else:
+                bullet_parts = []
+                for s in sources[:4]:
+                    bullet_parts.append(f"- {s['monumentName']} ({s['city']}, {s['state']} — {s['dynastyPeriod']}): {s['content']}")
+                answer_text = "\n".join(bullet_parts)
+
+        slim_sources = [
+            {
+                "chunkId": s["chunkId"],
+                "monumentSlug": s["monumentSlug"],
+                "monumentName": s["monumentName"],
+                "city": s["city"],
+                "state": s["state"],
+                "dynastyPeriod": s["dynastyPeriod"],
+                "similarity": s["similarity"],
+            }
+            for s in sources
+        ]
+        result_payload = {
+            "intent": "UPSC_STRICT",
+            "formatStyle": format_style,
+            "question": question,
+            "answer": answer_text,
+            "sources": slim_sources,
+        }
+        answer_cache.set(strict_key, result_payload)
+        return with_timestamp({**result_payload, "cacheStatus": "MISS"})
+
     intent = classify_intent(question)
     cache_key = f"ask:{intent}:{slug.casefold()}:{city.casefold()}:{question.casefold()}"
 
