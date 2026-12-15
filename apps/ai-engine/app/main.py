@@ -72,7 +72,7 @@ def format_inr(amount: float | int) -> str:
             parts.append(rest)
         s = ",".join(reversed(parts)) + "," + last3
     sign = "-" if safe < 0 else ""
-    return f"{sign}₹{s}"
+    return f"{sign}\u20b9{s}"
 
 
 class TtlCache:
@@ -172,27 +172,49 @@ def retrieve_relevant_chunks(
         return []
 
     auto_slug, auto_city = detect_mentioned_entities(query, chunks)
-    effective_slug = monument_slug or auto_slug
-    effective_city = city or auto_city
+    effective_slug = clean_string(monument_slug) or auto_slug
+    effective_city = clean_string(city) or auto_city
 
     filtered = chunks
     if not is_null_or_whitespace(effective_slug):
-        by_slug = [c for c in chunks if equals_ignore_case(c.get("monumentSlug"), effective_slug)]
-        if by_slug:
-            filtered = by_slug
+        slug_fold = effective_slug.casefold()
+        by_slug = [
+            c for c in chunks
+            if equals_ignore_case(c.get("monumentSlug"), effective_slug)
+            or slug_fold in clean_string(c.get("monumentName")).casefold()
+        ]
+        if not by_slug:
+            return []
+        filtered = by_slug
     elif not is_null_or_whitespace(effective_city):
-        by_city = [c for c in chunks if equals_ignore_case(c.get("city"), effective_city)]
-        if by_city:
-            filtered = by_city
+        city_fold = effective_city.casefold()
+        by_city = [
+            c for c in chunks
+            if equals_ignore_case(c.get("city"), effective_city)
+            or re.search(rf"\b{re.escape(city_fold)}\b", clean_string(c.get("city")).casefold())
+            or re.search(rf"\b{re.escape(city_fold)}\b", clean_string(c.get("state")).casefold())
+            or re.search(rf"\b{re.escape(city_fold)}\b", clean_string(c.get("monumentName")).casefold())
+        ]
+        if not by_city:
+            return []
+        filtered = by_city
 
-    tokens = {t for t in re.findall(r"[a-z0-9]{3,}", query.casefold())}
+    stop_words = {
+        "provide", "verified", "upsc", "heritage", "archive", "details", "about",
+        "tell", "what", "where", "when", "history", "guide", "information", "please",
+        "focusing", "monument", "monuments", "india", "indian", "the", "and", "for"
+    }
+    tokens = {
+        t for t in re.findall(r"[a-z0-9]{3,}", query.casefold())
+        if t not in stop_words and t != effective_city.casefold()
+    }
     scored: list[tuple[float, dict[str, Any]]] = []
     for doc in filtered:
         title_str = f"{doc.get('monumentName', '')} {doc.get('city', '')} {doc.get('state', '')}".casefold()
         body_str = f"{doc.get('dynastyPeriod', '')} {doc.get('content', '')}".casefold()
         title_hits = sum(2.0 for tok in tokens if tok in title_str)
         body_hits = sum(1.0 for tok in tokens if tok in body_str)
-        score = ((title_hits + body_hits) / max(len(tokens) * 2.0, 1.0)) if tokens else 0.5
+        score = ((title_hits + body_hits) / max(len(tokens) * 2.0, 1.0)) if tokens else 0.85
         scored.append((min(0.99, round(score, 4)), doc))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
@@ -504,7 +526,7 @@ def ask_heritage_rag(payload: AskRequest):
     format_style = "storyline" if clean_string(payload.formatStyle).casefold() == "storyline" else "points"
 
     if payload.strictUpscOnly:
-        strict_key = f"upsc:{format_style}:{slug.casefold()}:{city.casefold()}:{question.casefold()}"
+        strict_key = f"upsc_v2:{format_style}:{slug.casefold()}:{city.casefold()}:{question.casefold()}"
         cached_upsc = answer_cache.get(strict_key)
         if cached_upsc is not None:
             return with_timestamp({**cached_upsc, "cacheStatus": "HIT"})
@@ -515,7 +537,7 @@ def ask_heritage_rag(payload: AskRequest):
 
         if not sources:
             no_match_text = (
-                "No matching record was found in the verified UPSC heritage archive for that query.\n\n"
+                f"No matching record was found in the verified UPSC heritage archive for '{city or question}'.\n\n"
                 "Available destinations in the UPSC archive:\n"
                 + "\n".join([f"- {p}" for p in available_places[:12]])
             )

@@ -97,6 +97,7 @@ function mapPostgresGuide(g) {
 
 export default function BookGuide() {
     const [guidesList, setGuidesList] = useState(humanGuides);
+    const [upscCities, setUpscCities] = useState([]);
     const [selectedOption, setSelectedOption] = useState(null);
     const [selectedGuide, setSelectedGuide] = useState(null);
     const [bookingStep, setBookingStep] = useState('options');
@@ -193,6 +194,7 @@ export default function BookGuide() {
     const { isAuthenticated } = useAuth();
     const refreshGuideBookings = () => { if (!isAuthenticated) { setActiveGuideBookings([]); return; } coreApi.get('/checkout/my-bookings?type=GUIDE').then((r) => setActiveGuideBookings(r.bookings || [])).catch(() => {}); };
     useEffect(() => { refreshGuideBookings(); }, [isAuthenticated]);
+    useEffect(() => { aiApi.get('/monuments').then((res) => { if (Array.isArray(res.monuments)) { const unique = Array.from(new Set(res.monuments.map((m) => m.city).filter(Boolean))); setUpscCities(unique); } }).catch(() => {}); }, []);
     useEffect(() => { let active = true; const loadGuides = async () => { try { const res = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(res.guides) && res.guides.length > 0) setGuidesList(res.guides.map(mapPostgresGuide)); } catch { await new Promise((r) => setTimeout(r, 1200)); try { const retry = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(retry.guides) && retry.guides.length > 0) setGuidesList(retry.guides.map(mapPostgresGuide)); } catch {} } }; loadGuides(); return () => { active = false; }; }, []);
     const navigate = useNavigate();
     const handleInputChange = (field, value) => {
@@ -210,8 +212,8 @@ export default function BookGuide() {
         });
     };
 
-    const activateAssistant = async (overrideStyle) => {
-        const dest = formData.destination.trim();
+    const activateAssistant = async (overrideStyle, overrideDest) => {
+        const dest = (typeof overrideDest === 'string' ? overrideDest : formData.destination).trim();
         if (!dest) {
             setAssistantError('Add a destination so your assistant can tailor its suggestions.');
             return;
@@ -585,7 +587,7 @@ export default function BookGuide() {
                         <div>
                           <Label htmlFor="destination">Destination</Label>
                           <Input id="destination" placeholder="e.g. Agra, Jaipur, Udaipur, Mumbai..." value={formData.destination} onChange={(e) => handleInputChange('destination', e.target.value)} onClick={(e) => e.stopPropagation()}/>
-<div className="flex flex-wrap gap-1.5 pt-2" onClick={(e) => e.stopPropagation()}>{["Agra", "Jaipur", "Udaipur", "Mumbai", "Thanjavur"].map((c) => (<Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleInputChange("destination", c)}>{c}</Button>))}</div>
+<div className="flex flex-wrap gap-1.5 pt-2" onClick={(e) => e.stopPropagation()}>{(upscCities.length > 0 ? upscCities.slice(0, 6) : ["Agra", "Ahmedabad", "Delhi", "Thanjavur"]).map((c) => (<Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { handleInputChange("destination", c); if (assistantActive) activateAssistant(formatStyle, c); }}>{c}</Button>))}</div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div>
