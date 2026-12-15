@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle } from 'lucide-react';
+import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -106,6 +106,51 @@ export default function BookGuide() {
     const [assistantMessages, setAssistantMessages] = useState([]);
     const [assistantError, setAssistantError] = useState('');
     const [assistantLoading, setAssistantLoading] = useState(false);
+    const [isListening, setIsListening] = useState(false);
+    const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+    const speakAssistantText = (text) => {
+        if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        try {
+            window.speechSynthesis.cancel();
+            const clean = String(text || '').replace(/[*#•]/g, '').slice(0, 600);
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.rate = 1.02;
+            window.speechSynthesis.speak(utter);
+        } catch {}
+    };
+
+    const toggleVoiceInput = () => {
+        if (typeof window === 'undefined') return;
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) {
+            setAssistantError('Voice input is not supported in this browser. Try Chrome or Edge.');
+            return;
+        }
+        if (isListening) {
+            setIsListening(false);
+            return;
+        }
+        try {
+            const recognition = new SpeechRec();
+            recognition.lang = 'en-IN';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            setIsListening(true);
+            setAssistantError('');
+            recognition.onresult = (event) => {
+                const transcript = event.results?.[0]?.[0]?.transcript || '';
+                if (transcript) {
+                    setAssistantInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+                }
+            };
+            recognition.onerror = () => setIsListening(false);
+            recognition.onend = () => setIsListening(false);
+            recognition.start();
+        } catch {
+            setIsListening(false);
+        }
+    };
     const [activeGuideBookings, setActiveGuideBookings] = useState([]);
     const [bookingError, setBookingError] = useState('');
     const [guideSearchError, setGuideSearchError] = useState('');
@@ -122,7 +167,7 @@ export default function BookGuide() {
     const { isAuthenticated } = useAuth();
     const refreshGuideBookings = () => { if (!isAuthenticated) { setActiveGuideBookings([]); return; } coreApi.get('/checkout/my-bookings?type=GUIDE').then((r) => setActiveGuideBookings(r.bookings || [])).catch(() => {}); };
     useEffect(() => { refreshGuideBookings(); }, [isAuthenticated]);
-    useEffect(() => { coreApi.get('/guides?limit=50').then((res) => { if (Array.isArray(res.guides) && res.guides.length > 0) setGuidesList(res.guides.map(mapPostgresGuide)); }).catch(() => {}); }, []);
+    useEffect(() => { let active = true; const loadGuides = async () => { try { const res = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(res.guides) && res.guides.length > 0) setGuidesList(res.guides.map(mapPostgresGuide)); } catch { await new Promise((r) => setTimeout(r, 1200)); try { const retry = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(retry.guides) && retry.guides.length > 0) setGuidesList(retry.guides.map(mapPostgresGuide)); } catch {} } }; loadGuides(); return () => { active = false; }; }, []);
     const navigate = useNavigate();
     const handleInputChange = (field, value) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -173,7 +218,7 @@ export default function BookGuide() {
                 question: dest && !question.toLowerCase().includes(dest.toLowerCase()) ? `${question} in ${dest}` : question,
                 city: dest
             });
-            setAssistantMessages(prev => [...prev, { role: 'assistant', text: res.answer || 'No details returned.' }]);
+            const replyText = res.answer || 'No details returned.'; setAssistantMessages(prev => [...prev, { role: 'assistant', text: replyText }]); speakAssistantText(replyText);
         }
         catch (err) {
             setAssistantMessages(prev => [...prev, { role: 'assistant', text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}` }]);

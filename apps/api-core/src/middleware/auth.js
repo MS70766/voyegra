@@ -1,31 +1,32 @@
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/db.js';
-import { getJwtSecret } from '../routes/auth.routes.js';
+import { withTimestamp } from '../utils/helpers.js';
+
+const getJwtSecret = () => process.env.JWT_SECRET || 'voyegra_prod_jwt_secret_2026_key';
 
 export async function requireAuth(req, res, next) {
   try {
-    const authHeader = req.headers.authorization || '';
+    const authHeader = req.headers?.authorization || '';
     const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const cookieToken = req.cookies?.voyegra_token || '';
-    const token = bearerToken || cookieToken;
+    const token = req.cookies?.voyegra_token || bearerToken;
 
     if (!token) {
-      return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+      return res.status(401).json(withTimestamp({ error: 'Authentication required. Please sign in.' }));
     }
 
     const decoded = jwt.verify(token, getJwtSecret());
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      select: { id: true, email: true, fullName: true, isDeleted: true, createdAt: true }
+      select: { id: true, fullName: true, email: true, isDeleted: true }
     });
 
     if (!user || user.isDeleted) {
-      return res.status(401).json({ error: 'Session invalid or account deactivated.' });
+      return res.status(401).json(withTimestamp({ error: 'Invalid or expired session.' }));
     }
 
-    req.user = user;
+    req.user = { id: user.id, fullName: user.fullName, email: user.email };
     next();
   } catch {
-    return res.status(401).json({ error: 'Invalid or expired session. Please sign in again.' });
+    return res.status(401).json(withTimestamp({ error: 'Invalid or expired authentication token.' }));
   }
 }

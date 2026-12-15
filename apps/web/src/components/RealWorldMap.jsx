@@ -1,3 +1,4 @@
+import 'leaflet/dist/leaflet.css';
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,8 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
                 return;
             try {
                 const rlMod = await import('react-leaflet');
-                const Lmod = await import('leaflet');
+                const Lraw = await import('leaflet');
+                const Lmod = Lraw.default || Lraw;
                 try {
                     delete Lmod.Icon.Default.prototype._getIconUrl;
                 }

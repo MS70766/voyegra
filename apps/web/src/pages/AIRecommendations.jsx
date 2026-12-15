@@ -230,6 +230,7 @@ export default function AIRecommendations() {
         coreApi.post('/pins', {
             title: `${recommendation.destination}, ${recommendation.country}`,
             city: recommendation.destination.split('(')[0].trim(),
+            country: recommendation.country || 'India',
             category: 'ATTRACTION',
             latitude: 22.5,
             longitude: 78.5,
@@ -361,7 +362,7 @@ export default function AIRecommendations() {
 
                     <div className="flex items-start justify-between mb-4">
                       <div>
-                        <h3 className="font-haglos text-xl font-bold">{rec.destination}</h3>
+                        <h3 className="font-haglos text-xl font-bold cursor-pointer hover:text-sapphire transition-colors" onClick={() => navigate(`/flights?to=${encodeURIComponent(rec.destination.split('(')[0].trim())}`)}>{rec.destination}</h3>
                         <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
                           <MapPin className="h-4 w-4"/>
                           {rec.country}, {rec.continent}
@@ -428,10 +429,10 @@ export default function AIRecommendations() {
                       </Button>
                       <Button variant="outline" className="border-emerald text-emerald hover:bg-emerald hover:text-white" onClick={() => {
                     const cleanDest = rec.destination.split('(')[0].trim();
-                    navigate(`/accommodation?destination=${encodeURIComponent(cleanDest)}`);
+                    navigate(`/flights?to=${encodeURIComponent(cleanDest)}`);
                 }}>
                         <Plane className="h-4 w-4 mr-1"/>
-                        Explore Stays
+                        Explore Ways
                       </Button>
                     </div>
                   </CardContent>
