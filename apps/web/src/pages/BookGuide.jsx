@@ -506,7 +506,8 @@ export default function BookGuide() {
                       <div className="space-y-4">
                         <div>
                           <Label htmlFor="destination">Destination</Label>
-                          <Input id="destination" placeholder="Where are you traveling?" value={formData.destination} onChange={(e) => handleInputChange('destination', e.target.value)}/>
+                          <Input id="destination" placeholder="e.g. Agra, Jaipur, Udaipur, Mumbai..." value={formData.destination} onChange={(e) => handleInputChange('destination', e.target.value)} onClick={(e) => e.stopPropagation()}/>
+<div className="flex flex-wrap gap-1.5 pt-2" onClick={(e) => e.stopPropagation()}>{["Agra", "Jaipur", "Udaipur", "Mumbai", "Thanjavur"].map((c) => (<Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleInputChange("destination", c)}>{c}</Button>))}</div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                           <div>

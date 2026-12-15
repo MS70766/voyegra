@@ -418,7 +418,7 @@ router.get('/my-bookings', requireAuth, async (req, res, next) => {
           amountPaidInr: b.amountPaid,
           formattedAmount: formatCurrency(b.amountPaid, 'INR'),
           status: b.status,
-          canCancel: b.status === 'CONFIRMED' || b.status === 'PENDING',
+          canCancel: false,
           createdAt: b.createdAt.toISOString()
         };
       });

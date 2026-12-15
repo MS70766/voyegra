@@ -13,7 +13,7 @@ export default function SignIn() {
         email: '',
         password: '',
         rememberMe: false,
-        agreeToTerms: false
+        agreeToTerms: true
     });
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
@@ -46,7 +46,7 @@ export default function SignIn() {
     const handleInputChange = (field, value) => {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
-    return (<div className="min-h-screen bg-background flex items-center justify-center py-12">
+    return (<div className="min-h-screen bg-background flex items-center justify-center pt-24 pb-12">
       <div className="container mx-auto px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto">
           
@@ -159,14 +159,7 @@ export default function SignIn() {
                     </p>
                   </div>
 
-                  {/* Demo Account Info */}
-                  <div className="p-4 rounded-lg bg-muted/50 border border-border">
-                    <h4 className="font-semibold text-sm mb-2">Demo Account</h4>
-                    <p className="text-xs text-muted-foreground">
-                      For demo purposes, you can sign in with any email and password combination.
-                    </p>
-                  </div>
-                </form>
+                  </form>
               </CardContent>
             </Card>
           </div>

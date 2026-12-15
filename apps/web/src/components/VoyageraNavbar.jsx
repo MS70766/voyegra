@@ -84,7 +84,7 @@ export function VoyageraNavbar() {
                     ? 'bg-sapphire/20 text-sapphire border border-sapphire/30'
                     : 'text-foreground hover:bg-sapphire/10 hover:text-sapphire'}`}>
                   <Icon className={`h-5 w-5 transition-transform duration-300 ${isActive ? 'scale-110' : 'group-hover:scale-110'}`}/>
-                  <span className="text-sm font-medium">{item.name}</span>
+                  <span className="text-sm font-medium whitespace-nowrap">{item.name}</span>
                   
                 </Link>);
         })}

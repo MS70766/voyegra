@@ -118,13 +118,30 @@ function mapMongoHotel(h, idx) {
     };
 }
 
+function readSessionCache(key) {
+    try {
+        const raw = sessionStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeSessionCache(key, value) {
+    try {
+        sessionStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+}
+
 export default function Accommodation() {
     const [searchParams, setSearchParams] = useSearchParams();
     const destinationQuery = searchParams.get('destination')?.trim() ?? '';
+    const cacheKey = `voyegra_hotels_cache_${destinationQuery.toLowerCase() || 'all'}`;
+    const initialCached = readSessionCache(cacheKey);
     const [destinationInput, setDestinationInput] = useState(destinationQuery);
-    const [liveHotels, setLiveHotels] = useState(hotels);
-    const [dbHotelCities, setDbHotelCities] = useState([]);
-    const [isLoadingHotels, setIsLoadingHotels] = useState(true);
+    const [liveHotels, setLiveHotels] = useState(Array.isArray(initialCached) ? initialCached : []);
+    const [dbHotelCities, setDbHotelCities] = useState(() => readSessionCache('voyegra_hotel_cities') || []);
+    const [isLoadingHotels, setIsLoadingHotels] = useState(!Array.isArray(initialCached) || initialCached.length === 0);
     const [selectedHotel, setSelectedHotel] = useState(0);
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [bookingStep, setBookingStep] = useState('browse');
@@ -142,6 +159,7 @@ export default function Accommodation() {
             .then((data) => {
                 if (Array.isArray(data.hotelCities) && data.hotelCities.length > 0) {
                     setDbHotelCities(data.hotelCities);
+                    writeSessionCache('voyegra_hotel_cities', data.hotelCities);
                 }
             })
             .catch(() => {});
@@ -149,7 +167,15 @@ export default function Accommodation() {
 
     useEffect(() => {
         let active = true;
-        setIsLoadingHotels(true);
+        const cachedForQuery = readSessionCache(cacheKey);
+        if (Array.isArray(cachedForQuery) && cachedForQuery.length > 0) {
+            setLiveHotels(cachedForQuery);
+            setIsLoadingHotels(false);
+        } else {
+            setLiveHotels([]);
+            setIsLoadingHotels(true);
+        }
+
         const params = new URLSearchParams({ limit: '50' });
         if (destinationQuery) {
             const cleanCity = destinationQuery.split(',')[0].trim();
@@ -161,6 +187,7 @@ export default function Accommodation() {
                 const mapped = Array.isArray(res.hotels) ? res.hotels.map(mapMongoHotel) : [];
                 if (mapped.length > 0) {
                     setLiveHotels(mapped);
+                    writeSessionCache(cacheKey, mapped);
                 } else {
                     const fallbackFiltered = destinationQuery
                         ? hotels.filter((h) => h.location.toLowerCase().includes(destinationQuery.toLowerCase()))
@@ -170,16 +197,18 @@ export default function Accommodation() {
             })
             .catch(() => {
                 if (!active) return;
-                const fallbackFiltered = destinationQuery
-                    ? hotels.filter((h) => h.location.toLowerCase().includes(destinationQuery.toLowerCase()))
-                    : hotels;
-                setLiveHotels(fallbackFiltered);
+                if (!Array.isArray(cachedForQuery) || cachedForQuery.length === 0) {
+                    const fallbackFiltered = destinationQuery
+                        ? hotels.filter((h) => h.location.toLowerCase().includes(destinationQuery.toLowerCase()))
+                        : hotels;
+                    setLiveHotels(fallbackFiltered);
+                }
             })
             .finally(() => {
                 if (active) setIsLoadingHotels(false);
             });
         return () => { active = false; };
-    }, [destinationQuery]);
+    }, [destinationQuery, cacheKey]);
 
     const visibleHotels = liveHotels;
     const popularDestinationNames = dbHotelCities.length > 0
@@ -479,6 +508,89 @@ export default function Accommodation() {
           </CardContent>
         </Card>
 
+        {isLoadingHotels && visibleHotels.length === 0 ? (
+          <div className="grid lg:grid-cols-3 gap-8 animate-pulse">
+            <div className="lg:col-span-1 space-y-4">
+              {[1, 2, 3, 4].map((n) => (
+                <Card key={n} className="border-0 glass">
+                  <CardContent className="p-6 flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-xl bg-muted/60" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-3/4 rounded bg-muted/60" />
+                      <div className="h-3 w-1/2 rounded bg-muted/50" />
+                      <div className="h-3 w-2/3 rounded bg-muted/40" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <div className="lg:col-span-2">
+              <Card className="border-0 glass">
+                <CardContent className="p-8 space-y-6">
+                  <div className="h-80 w-full rounded-xl bg-muted/50" />
+                  <div className="h-6 w-1/2 rounded bg-muted/60" />
+                  <div className="h-4 w-full rounded bg-muted/40" />
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        ) : (
+        {isLoadingHotels ? (
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1 space-y-4">
+              {[1, 2, 3].map((n) => (
+                <Card key={n} className="glass border-0 animate-pulse">
+                  <CardContent className="p-6 flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-xl bg-muted"/>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-muted rounded w-3/4"/>
+                      <div className="h-3 bg-muted rounded w-1/2"/>
+                      <div className="h-4 bg-muted rounded w-1/3"/>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <div className="lg:col-span-2">
+              <Card className="glass border-0 animate-pulse">
+                <div className="h-80 bg-muted rounded-t-xl"/>
+                <CardContent className="p-8 space-y-4">
+                  <div className="h-6 bg-muted rounded w-1/2"/>
+                  <div className="h-4 bg-muted rounded w-3/4"/>
+                  <div className="h-12 bg-muted rounded w-full mt-6"/>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        ) : (
+        {isLoadingHotels ? (
+          <div className="grid lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-1 space-y-4">
+              {[1, 2, 3].map((n) => (
+                <Card key={n} className="glass border-0 animate-pulse">
+                  <CardContent className="p-6 flex items-center gap-4">
+                    <div className="w-20 h-20 rounded-xl bg-muted"/>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-muted rounded w-3/4"/>
+                      <div className="h-3 bg-muted rounded w-1/2"/>
+                      <div className="h-4 bg-muted rounded w-1/3"/>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            <div className="lg:col-span-2">
+              <Card className="glass border-0 animate-pulse">
+                <div className="h-80 bg-muted rounded-t-xl"/>
+                <CardContent className="p-8 space-y-4">
+                  <div className="h-6 bg-muted rounded w-1/2"/>
+                  <div className="h-4 bg-muted rounded w-3/4"/>
+                  <div className="h-12 bg-muted rounded w-full mt-6"/>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        ) : (
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Hotel List */}
           <div className="lg:col-span-1 space-y-4">
@@ -609,6 +721,7 @@ export default function Accommodation() {
             </Card>
           </div>
         </div>
+        )}
       </div>
     </div>);
 }

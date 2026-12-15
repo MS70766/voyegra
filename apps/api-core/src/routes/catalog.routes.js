@@ -124,6 +124,7 @@ router.get('/flights', async (req, res, next) => {
         };
       });
 
+    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.json(
       withTimestamp({
         meta: { page, limit, totalCount, hasMore: skip + flights.length < totalCount },
@@ -179,6 +180,7 @@ router.get('/hotels', async (req, res, next) => {
         };
       });
 
+    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
     return res.json(
       withTimestamp({
         meta: { page, limit, totalCount, hasMore: skip + hotels.length < totalCount },

@@ -18,6 +18,7 @@ import { withTimestamp } from './utils/helpers.js';
 
 
 const app = express();
+app.set('trust proxy', 1);
 
 // 1. Raw body parser strictly for MockGateway webhook signature verification
 app.use('/api/webhooks', express.raw({ type: 'application/json' }), webhookRoutes);

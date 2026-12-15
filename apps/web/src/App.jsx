@@ -26,6 +26,7 @@ import InteractiveMaps from "./pages/InteractiveMaps";
 import RoutePlanning from "./pages/RoutePlanning";
 import GlobalInsights from "./pages/GlobalInsights";
 import SignIn from "./pages/SignIn";
+import ForgotPassword from "./pages/ForgotPassword";
 import SignUp from "./pages/SignUp";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
@@ -51,6 +52,7 @@ function App() {
                 <Route path="/destinations" element={<Destinations />}/>
                 <Route path="/about" element={<About />}/>
                 <Route path="/signin" element={<SignIn />}/>
+                <Route path="/forgot-password" element={<ForgotPassword />}/>
                 <Route path="/signup" element={<SignUp />}/>
                 <Route path="/accommodation" element={<Accommodation />}/>
                 <Route path="/flights" element={<Flights />}/>

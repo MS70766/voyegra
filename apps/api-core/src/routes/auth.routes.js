@@ -7,6 +7,7 @@ import { validate } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = express.Router();
+const getJwtSecret = () => process.env.JWT_SECRET || 'voyegra_prod_jwt_secret_2026_key';
 
 const registerSchema = z.object({
   fullName: z.string().min(2, 'Name must be at least 2 characters'),
@@ -15,13 +16,18 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1)
+  email: z.string().email('Invalid email address'),
+  password: z.string().min(1, 'Password is required')
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email('Invalid email address'),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters')
 });
 
 function setAuthCookie(res, userId) {
-  const token = jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
-  const isProd = process.env.NODE_ENV === 'production';
+  const token = jwt.sign({ userId }, getJwtSecret(), { expiresIn: '7d' });
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   res.cookie('voyegra_token', token, {
     httpOnly: true,
     secure: isProd,
@@ -30,11 +36,10 @@ function setAuthCookie(res, userId) {
   });
 }
 
-// POST /api/auth/register
 router.post('/register', validate(registerSchema), async (req, res, next) => {
   try {
     const { fullName, email, password } = req.validatedBody;
-    const normalizedEmail = email.toLowerCase();
+    const normalizedEmail = email.trim().toLowerCase();
 
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
@@ -43,19 +48,19 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { fullName, email: normalizedEmail, passwordHash }
+      data: { fullName: fullName.trim(), email: normalizedEmail, passwordHash }
     });
 
     await prisma.loginAudit.create({
       data: {
         userId: user.id,
-        ipAddress: req.ip,
-        userAgent: req.headers['user-agent'] || 'unknown'
+        ipAddress: String(req.ip || 'unknown').slice(0, 64),
+        userAgent: String(req.headers['user-agent'] || 'unknown').slice(0, 250)
       }
-    });
+    }).catch(() => {});
 
     setAuthCookie(res, user.id);
-    res.status(201).json({
+    return res.status(201).json({
       user: { id: user.id, fullName: user.fullName, email: user.email }
     });
   } catch (err) {
@@ -63,11 +68,10 @@ router.post('/register', validate(registerSchema), async (req, res, next) => {
   }
 });
 
-// POST /api/auth/login
 router.post('/login', validate(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.validatedBody;
-    const user = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
 
     if (!user || user.isDeleted) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -81,13 +85,13 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
     await prisma.loginAudit.create({
       data: {
         userId: user.id,
-        ipAddress: req.ip,
-        userAgent: req.headers['user-agent'] || 'unknown'
+        ipAddress: String(req.ip || 'unknown').slice(0, 64),
+        userAgent: String(req.headers['user-agent'] || 'unknown').slice(0, 250)
       }
-    });
+    }).catch(() => {});
 
     setAuthCookie(res, user.id);
-    res.json({
+    return res.json({
       user: { id: user.id, fullName: user.fullName, email: user.email }
     });
   } catch (err) {
@@ -95,29 +99,54 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
   }
 });
 
-// GET /api/auth/me (Used by React on page refresh to check active session)
-router.get('/me', requireAuth, async (req, res, next) => {
+router.post('/forgot-password', validate(forgotPasswordSchema), async (req, res, next) => {
   try {
-    const savedCount = await prisma.savedDestination.count({
-      where: { userId: req.user.id }
+    const { email, newPassword } = req.validatedBody;
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+
+    if (!user || user.isDeleted) {
+      return res.status(404).json({ error: 'No active account found with that email address.' });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash }
     });
-    res.json({ user: req.user, savedCount });
+
+    return res.json({
+      message: 'Password updated successfully. You can now sign in with your new password.'
+    });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/auth/logout
-router.post('/logout', (_req, res) => {
-  res.clearCookie('voyegra_token');
-  res.json({ message: 'Signed out successfully' });
+router.get('/me', requireAuth, async (req, res, next) => {
+  try {
+    const savedCount = await prisma.savedDestination.count({
+      where: { userId: req.user.id }
+    });
+    return res.json({ user: req.user, savedCount });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// DELETE /api/auth/account (Soft-deletes user + records permanent audit log)
+router.post('/logout', (_req, res) => {
+  const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  res.clearCookie('voyegra_token', {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: isProd ? 'none' : 'lax'
+  });
+  return res.json({ message: 'Signed out successfully' });
+});
+
 router.delete('/account', requireAuth, async (req, res, next) => {
   try {
     const reason = req.body?.reason || 'User requested account deletion';
-
     await prisma.$transaction([
       prisma.user.update({
         where: { id: req.user.id },
@@ -133,7 +162,7 @@ router.delete('/account', requireAuth, async (req, res, next) => {
     ]);
 
     res.clearCookie('voyegra_token');
-    res.json({ message: 'Account deactivated and audit log recorded.' });
+    return res.json({ message: 'Account deactivated and audit log recorded.' });
   } catch (err) {
     next(err);
   }

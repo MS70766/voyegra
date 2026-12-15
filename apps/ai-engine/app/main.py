@@ -76,8 +76,6 @@ def format_inr(amount: float | int) -> str:
 
 
 class TtlCache:
-    """Lock-free bounded TTL cache using atomic dict operations."""
-
     def __init__(self, ttl_seconds: int = 300, max_entries: int = 256) -> None:
         self.ttl_seconds = ttl_seconds
         self.max_entries = max_entries
@@ -117,30 +115,15 @@ knowledge_col = db["upsc_knowledge"]
 flights_col = db["flights"]
 hotels_col = db["hotels"]
 
-knowledge_cache = TtlCache(ttl_seconds=600, max_entries=16)
-answer_cache = TtlCache(ttl_seconds=300, max_entries=128)
-model_cache = TtlCache(ttl_seconds=1800, max_entries=4)
-
-
-def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
-    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
-        return 0.0
-    dot = 0.0
-    norm_a = 0.0
-    norm_b = 0.0
-    for a, b in zip(vec_a, vec_b):
-        dot += a * b
-        norm_a += a * a
-        norm_b += b * b
-    denom = math.sqrt(norm_a) * math.sqrt(norm_b)
-    return (dot / denom) if denom > 0.0 else 0.0
+knowledge_cache = TtlCache(ttl_seconds=900, max_entries=16)
+answer_cache = TtlCache(ttl_seconds=600, max_entries=256)
 
 
 def load_embedded_knowledge() -> list[dict[str, Any]]:
     cached = knowledge_cache.get("all_chunks")
     if cached is not None:
         return cached
-    docs = list(knowledge_col.find({}, {"_id": 0}))
+    docs = list(knowledge_col.find({}, {"_id": 0, "embedding": 0}))
     if docs:
         knowledge_cache.set("all_chunks", docs)
     return docs
@@ -159,21 +142,6 @@ def format_chunk(doc: dict[str, Any], score: float) -> dict[str, Any]:
         "content": doc.get("content", ""),
         "similarity": round(score, 4),
     }
-
-
-def keyword_fallback_chunks(query: str, chunks: list[dict[str, Any]], top_k: int = 4) -> list[dict[str, Any]]:
-    tokens = {t for t in re.findall(r"[a-z0-9]{3,}", query.casefold())}
-    scored: list[tuple[float, dict[str, Any]]] = []
-    for doc in chunks:
-        haystack = (
-            f"{doc.get('monumentName', '')} {doc.get('city', '')} {doc.get('state', '')} "
-            f"{doc.get('dynastyPeriod', '')} {doc.get('content', '')}"
-        ).casefold()
-        hits = sum(1 for tok in tokens if tok in haystack)
-        score = (hits / max(len(tokens), 1)) if tokens else 0.1
-        scored.append((score, doc))
-    scored.sort(key=lambda pair: pair[0], reverse=True)
-    return [format_chunk(d, s) for s, d in scored[:top_k]]
 
 
 def detect_mentioned_entities(query: str, chunks: list[dict[str, Any]]) -> tuple[str, str]:
@@ -217,25 +185,15 @@ def retrieve_relevant_chunks(
         if by_city:
             filtered = by_city
 
-    try:
-        embed_res = ai_client.models.embed_content(
-            model="gemini-embedding-001",
-            contents=query,
-            config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY"),
-        )
-        query_vec = embed_res.embeddings[0].values
-    except Exception:
-        return keyword_fallback_chunks(query, filtered, top_k=top_k)
-
+    tokens = {t for t in re.findall(r"[a-z0-9]{3,}", query.casefold())}
     scored: list[tuple[float, dict[str, Any]]] = []
     for doc in filtered:
-        vec = doc.get("embedding")
-        if isinstance(vec, list) and vec:
-            score = cosine_similarity(query_vec, vec)
-            scored.append((score, doc))
-
-    if not scored:
-        return keyword_fallback_chunks(query, filtered, top_k=top_k)
+        title_str = f"{doc.get('monumentName', '')} {doc.get('city', '')} {doc.get('state', '')}".casefold()
+        body_str = f"{doc.get('dynastyPeriod', '')} {doc.get('content', '')}".casefold()
+        title_hits = sum(2.0 for tok in tokens if tok in title_str)
+        body_hits = sum(1.0 for tok in tokens if tok in body_str)
+        score = ((title_hits + body_hits) / max(len(tokens) * 2.0, 1.0)) if tokens else 0.5
+        scored.append((min(0.99, round(score, 4)), doc))
 
     scored.sort(key=lambda pair: pair[0], reverse=True)
     return [format_chunk(doc, score) for score, doc in scored[:top_k]]
@@ -295,48 +253,22 @@ def query_flights_for_question(query: str, city_hint: str = "") -> list[dict[str
             {"sourceCity": re.compile(rf"^{re.escape(to_city)}$", re.IGNORECASE)},
         ]
 
-    results = list(
-        flights_col.find(
-            mongo_filter,
-            {
-                "_id": 0,
-                "airline": 1,
-                "flightNumber": 1,
-                "sourceCity": 1,
-                "destinationCity": 1,
-                "departureTime": 1,
-                "arrivalTime": 1,
-                "durationHours": 1,
-                "stops": 1,
-                "basePriceInr": 1,
-                "travelClass": 1,
-            },
-        )
-        .sort([("basePriceInr", 1)])
-        .limit(6)
-    )
-
+    projection = {
+        "_id": 0,
+        "airline": 1,
+        "flightNumber": 1,
+        "sourceCity": 1,
+        "destinationCity": 1,
+        "departureTime": 1,
+        "arrivalTime": 1,
+        "durationHours": 1,
+        "stops": 1,
+        "basePriceInr": 1,
+        "travelClass": 1,
+    }
+    results = list(flights_col.find(mongo_filter, projection).sort([("basePriceInr", 1)]).limit(6))
     if not results and (from_city or to_city):
-        results = list(
-            flights_col.find(
-                {"basePriceInr": {"$gt": 0}},
-                {
-                    "_id": 0,
-                    "airline": 1,
-                    "flightNumber": 1,
-                    "sourceCity": 1,
-                    "destinationCity": 1,
-                    "departureTime": 1,
-                    "arrivalTime": 1,
-                    "durationHours": 1,
-                    "stops": 1,
-                    "basePriceInr": 1,
-                    "travelClass": 1,
-                },
-            )
-            .sort([("basePriceInr", 1)])
-            .limit(5)
-        )
+        results = list(flights_col.find({"basePriceInr": {"$gt": 0}}, projection).sort([("basePriceInr", 1)]).limit(5))
     return results
 
 
@@ -354,91 +286,29 @@ def query_hotels_for_question(query: str, city_hint: str = "") -> list[dict[str,
     if target_city:
         mongo_filter["city"] = re.compile(re.escape(target_city), re.IGNORECASE)
 
-    results = list(
-        hotels_col.find(
-            mongo_filter,
-            {
-                "_id": 0,
-                "name": 1,
-                "city": 1,
-                "area": 1,
-                "starRating": 1,
-                "reviewRating": 1,
-                "pricePerNightInr": 1,
-                "amenities": 1,
-            },
-        )
-        .sort([("reviewRating", -1), ("pricePerNightInr", 1)])
-        .limit(6)
-    )
-
+    projection = {
+        "_id": 0,
+        "name": 1,
+        "city": 1,
+        "area": 1,
+        "starRating": 1,
+        "reviewRating": 1,
+        "pricePerNightInr": 1,
+        "amenities": 1,
+    }
+    results = list(hotels_col.find(mongo_filter, projection).sort([("reviewRating", -1), ("pricePerNightInr", 1)]).limit(6))
     if not results and target_city:
-        results = list(
-            hotels_col.find(
-                {"pricePerNightInr": {"$gt": 0}},
-                {
-                    "_id": 0,
-                    "name": 1,
-                    "city": 1,
-                    "area": 1,
-                    "starRating": 1,
-                    "reviewRating": 1,
-                    "pricePerNightInr": 1,
-                    "amenities": 1,
-                },
-            )
-            .sort([("reviewRating", -1)])
-            .limit(5)
-        )
+        results = list(hotels_col.find({"pricePerNightInr": {"$gt": 0}}, projection).sort([("reviewRating", -1)]).limit(5))
     return results
 
 
-def get_candidate_models() -> list[str]:
-    configured = clean_string(os.getenv("GEMINI_MODEL"))
-    if configured:
-        return [configured]
-
-    cached = model_cache.get("models")
-    if cached:
-        return cached
-
-    discovered: list[str] = []
-    try:
-        for m in ai_client.models.list():
-            name = clean_string(getattr(m, "name", "")).replace("models/", "")
-            lower = name.lower()
-            if not name or "flash" not in lower:
-                continue
-            if any(skip in lower for skip in ("embedding", "tts", "audio", "image", "live", "exp", "001")):
-                continue
-            actions = getattr(m, "supported_actions", None) or []
-            if actions and "generateContent" not in actions:
-                continue
-            discovered.append(name)
-    except Exception:
-        pass
-
-    selected: list[str] = []
-    for preferred in ["gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite"]:
-        if preferred in discovered and preferred not in selected:
-            selected.append(preferred)
-    for item in discovered:
-        if item not in selected and len(selected) < 3:
-            selected.append(item)
-
-    if not selected:
-        selected = ["gemini-2.5-flash", "gemini-3.5-flash"]
-
-    model_cache.set("models", selected)
-    return selected
-
-
 def generate_gemini_text(prompt: str, json_mode: bool = False) -> Optional[str]:
-    models_to_try = get_candidate_models()
+    configured = clean_string(os.getenv("GEMINI_MODEL"))
+    models_to_try = [configured] if configured else ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     config = (
-        types.GenerateContentConfig(response_mime_type="application/json", temperature=0.25)
+        types.GenerateContentConfig(response_mime_type="application/json", temperature=0.35)
         if json_mode
-        else types.GenerateContentConfig(temperature=0.25)
+        else types.GenerateContentConfig(temperature=0.3)
     )
 
     for model_name in models_to_try:
@@ -452,7 +322,7 @@ def generate_gemini_text(prompt: str, json_mode: bool = False) -> Optional[str]:
         executor = ThreadPoolExecutor(max_workers=1)
         future = executor.submit(_call_model)
         try:
-            response = future.result(timeout=16.0)
+            response = future.result(timeout=14.0)
             text = (response.text or "").strip()
             if not is_null_or_whitespace(text):
                 return text
@@ -498,7 +368,7 @@ class QuizAnswersRequest(BaseModel):
     answers: dict[str, Any] = Field(default_factory=dict)
 
 
-app = FastAPI(title="Voyegra AI & Heritage RAG Engine", version="1.2.0")
+app = FastAPI(title="Voyegra AI & Heritage RAG Engine", version="1.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -511,18 +381,12 @@ app.add_middleware(
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_request, exc: HTTPException):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content=with_timestamp({"error": str(exc.detail)}),
-    )
+    return JSONResponse(status_code=exc.status_code, content=with_timestamp({"error": str(exc.detail)}))
 
 
 @app.exception_handler(PyMongoError)
 async def mongo_exception_handler(_request, exc: PyMongoError):
-    return JSONResponse(
-        status_code=503,
-        content=with_timestamp({"error": "MongoDB knowledge store unavailable.", "detail": str(exc)}),
-    )
+    return JSONResponse(status_code=503, content=with_timestamp({"error": "MongoDB knowledge store unavailable.", "detail": str(exc)}))
 
 
 @app.get("/health")
@@ -571,7 +435,10 @@ def list_monuments(city: str = Query(default="")):
             by_slug[slug]["chunkCount"] += 1
 
     monuments = sorted(by_slug.values(), key=lambda m: m["monumentName"].casefold())
-    return with_timestamp({"count": len(monuments), "monuments": monuments})
+    return JSONResponse(
+        content=with_timestamp({"count": len(monuments), "monuments": monuments}),
+        headers={"Cache-Control": "public, s-maxage=300, stale-while-revalidate=600"},
+    )
 
 
 @app.post("/ask")
@@ -586,7 +453,6 @@ def ask_heritage_rag(payload: AskRequest):
     if cached is not None:
         return with_timestamp({**cached, "cacheStatus": "HIT"})
 
-    # 1. FLIGHT INTENT -> Answer strictly from MongoDB flights catalog
     if intent == "FLIGHT":
         flights = query_flights_for_question(question, city_hint=city)
         flight_lines = [
@@ -597,17 +463,18 @@ def ask_heritage_rag(payload: AskRequest):
             for f in flights
         ]
         prompt = (
-            "You are Voyegra's Flight Concierge. Answer the traveler's flight question strictly using the verified MongoDB flight records below. "
-            "Do NOT bring up monument history unless asked. List airlines, flight numbers, departure/arrival times, stops, and exact INR fares clearly.\n\n"
-            f"VERIFIED FLIGHTS IN MONGODB:\n{chr(10).join(flight_lines) or 'No matching flights found.'}\n\n"
+            "You are Voyegra's Flight Concierge. Answer strictly using the verified MongoDB flight records below in plain clean text (no markdown asterisks). "
+            "List airlines, flight numbers, times, stops, and exact INR fares.\n\n"
+            f"VERIFIED FLIGHTS:\n{chr(10).join(flight_lines) or 'No matching flights found.'}\n\n"
             f"TRAVELER QUESTION: {question}"
         )
         answer_text = generate_gemini_text(prompt, json_mode=False)
         if is_null_or_whitespace(answer_text):
-            if flight_lines:
-                answer_text = "Here are the available flights from Voyegra's live catalog:\n\n" + "\n".join(flight_lines)
-            else:
-                answer_text = "No matching flights were found in Voyegra's catalog for that route. Try searching Delhi, Mumbai, Bengaluru, Jaipur, or Udaipur on the Flights page."
+            answer_text = (
+                "Available flights from Voyegra's live catalog:\n\n" + "\n".join(flight_lines)
+                if flight_lines
+                else "No matching flights found for that route. Try Delhi, Mumbai, Bengaluru, Jaipur, or Udaipur."
+            )
 
         result_payload = {
             "intent": "FLIGHT",
@@ -619,28 +486,27 @@ def ask_heritage_rag(payload: AskRequest):
         answer_cache.set(cache_key, result_payload)
         return with_timestamp({**result_payload, "cacheStatus": "MISS"})
 
-    # 2. HOTEL INTENT -> Answer strictly from MongoDB hotels catalog
     if intent == "HOTEL":
         hotels = query_hotels_for_question(question, city_hint=city)
         hotel_lines = [
             f"• {h.get('name')} ({h.get('area') or h.get('city')}, {h.get('city')}) — "
             f"{h.get('starRating', 4)}-Star · Rating {h.get('reviewRating', 4.5)}/5 · "
             f"{format_inr(h.get('pricePerNightInr', 3500))}/night"
-            + (f" · Amenities: {', '.join(h.get('amenities', [])[:3])}" if h.get("amenities") else "")
             for h in hotels
         ]
         prompt = (
-            "You are Voyegra's Accommodation Concierge. Answer the traveler's hotel/stay question strictly using the verified MongoDB hotel records below. "
-            "Include exact hotel names, neighborhoods, ratings, amenities, and INR nightly rates.\n\n"
-            f"VERIFIED HOTELS IN MONGODB:\n{chr(10).join(hotel_lines) or 'No matching hotels found.'}\n\n"
+            "You are Voyegra's Accommodation Concierge. Answer strictly using the verified MongoDB hotel records below in plain clean text (no markdown asterisks). "
+            "Include exact hotel names, neighborhoods, ratings, and INR nightly rates.\n\n"
+            f"VERIFIED HOTELS:\n{chr(10).join(hotel_lines) or 'No matching hotels found.'}\n\n"
             f"TRAVELER QUESTION: {question}"
         )
         answer_text = generate_gemini_text(prompt, json_mode=False)
         if is_null_or_whitespace(answer_text):
-            if hotel_lines:
-                answer_text = "Here are verified stays from Voyegra's live accommodation catalog:\n\n" + "\n".join(hotel_lines)
-            else:
-                answer_text = "No matching hotels were found in Voyegra's catalog for that city. Try searching Udaipur, Jaipur, Agra, Delhi, or Mumbai."
+            answer_text = (
+                "Verified stays from Voyegra's catalog:\n\n" + "\n".join(hotel_lines)
+                if hotel_lines
+                else "No matching hotels found for that city. Try Udaipur, Jaipur, Agra, Delhi, or Mumbai."
+            )
 
         result_payload = {
             "intent": "HOTEL",
@@ -652,45 +518,43 @@ def ask_heritage_rag(payload: AskRequest):
         answer_cache.set(cache_key, result_payload)
         return with_timestamp({**result_payload, "cacheStatus": "MISS"})
 
-    # 3. HERITAGE / GUIDE / GENERAL TRIP PLANNING INTENT -> Grounded in MongoDB upsc_knowledge + local hotels
-    sources = retrieve_relevant_chunks(question, top_k=5, monument_slug=slug, city=city)
+    sources = retrieve_relevant_chunks(question, top_k=4, monument_slug=slug, city=city)
     hotels = query_hotels_for_question(question, city_hint=city) if city else []
 
     context_blocks = "\n\n".join(
         [
-            f"[Heritage {idx + 1}] {s['monumentName']} ({s['city']}, {s['state']}) — {s['dynastyPeriod']} | Source: {s['sourceLabel']}\n{s['content']}"
+            f"[{idx + 1}] {s['monumentName']} ({s['city']}, {s['state']}) — {s['dynastyPeriod']}\n{s['content']}"
             for idx, s in enumerate(sources)
         ]
     )
     hotel_blocks = "\n".join(
         [
-            f"- {h.get('name')} ({h.get('city')}, {h.get('area', 'Central')}): {format_inr(h.get('pricePerNightInr', 3500))}/night, Rating {h.get('reviewRating', 4.5)}/5"
+            f"- {h.get('name')} ({h.get('city')}): {format_inr(h.get('pricePerNightInr', 3500))}/night"
             for h in hotels[:3]
         ]
     )
 
     prompt = (
-        "You are Voyegra's Indian Heritage & Trip Planning Guide powered by our verified MongoDB archive. "
-        "Answer the traveler's question directly and thoroughly using the verified records below (citing dynasties, architectural features, local tips, and stays where relevant).\n\n"
-        f"VERIFIED HERITAGE RECORDS:\n{context_blocks or 'None matched'}\n\n"
-        f"VERIFIED LOCAL STAYS:\n{hotel_blocks or 'None matched'}\n\n"
+        "You are Voyegra's Travel & Heritage Assistant. Answer the traveler's question directly and concisely in clean plain text (do not use ** markdown bold stars). "
+        "Ground historical/cultural facts in the verified archive below and include practical travel guidance.\n\n"
+        f"VERIFIED HERITAGE ARCHIVE:\n{context_blocks or 'General travel guidance'}\n\n"
+        f"VERIFIED LOCAL STAYS:\n{hotel_blocks or 'None'}\n\n"
         f"TRAVELER QUESTION: {question}"
     )
 
     answer_text = generate_gemini_text(prompt, json_mode=False)
-
     if is_null_or_whitespace(answer_text):
         parts: list[str] = []
         if sources:
             top = sources[0]
-            parts.append(f"Voyegra Heritage & Trip Guide — {top['monumentName']} ({top['city']}, {top['state']} · {top['dynastyPeriod']}):")
+            parts.append(f"Voyegra Travel & Heritage Guide — {top['monumentName']} ({top['city']}, {top['state']}):")
             for s in sources[:3]:
-                parts.append(f"• {s['monumentName']}: {s['content']}")
+                parts.append(f"• {s['monumentName']} ({s['dynastyPeriod']}): {s['content']}")
         if hotels:
-            parts.append("\nRecommended Verified Stays:")
+            parts.append("\nRecommended Stays:")
             for h in hotels[:3]:
-                parts.append(f"• {h.get('name')} ({h.get('city')}): {format_inr(h.get('pricePerNightInr', 3500))}/night · {h.get('reviewRating', 4.5)}★")
-        answer_text = "\n".join(parts) if parts else "Ask me about monuments (Taj Mahal, Konark Sun Temple, Brihadisvara Temple, Ajanta Caves), flights (e.g. Delhi to Mumbai), or hotels (e.g. Udaipur, Jaipur)."
+                parts.append(f"• {h.get('name')} ({h.get('city')}): {format_inr(h.get('pricePerNightInr', 3500))}/night")
+        answer_text = "\n".join(parts) if parts else "Ask me about monuments, itineraries, flights, or hotels."
 
     slim_sources = [
         {
@@ -737,36 +601,36 @@ def build_catalog_fallback_itinerary(
         landmark = (
             heritage_chunks[(day_num - 1) % len(heritage_chunks)]["monumentName"]
             if heritage_chunks
-            else f"{destination} Old City & Heritage Quarter"
+            else f"{destination} Historic Quarter"
         )
         daily_plan.append(
             {
                 "day": day_num,
                 "theme": f"{interest_label} — Day {day_num}",
-                "morning": f"Sunrise visit and guided walk at {landmark} in {destination}.",
-                "afternoon": f"Traditional regional lunch and museum/bazaar exploration in central {destination}.",
-                "evening": "Sunset viewpoint walk and authentic local dinner experience.",
+                "morning": f"Morning visit and guided walk at {landmark} in {destination}.",
+                "afternoon": f"Regional lunch and cultural exploration in central {destination}.",
+                "evening": "Sunset viewpoint and local dining experience.",
                 "estimatedDayCostInr": daily_budget,
             }
         )
 
     return {
-        "title": f"{days}-Day {destination} Heritage & Culture Explorer",
+        "title": f"{days}-Day {destination} Explorer Itinerary",
         "destination": destination,
         "days": days,
         "estimatedTotalInr": budget_inr,
         "formattedEstimatedTotal": format_inr(budget_inr),
-        "summary": f"A curated {days}-day itinerary for {destination} departing from {origin}, combining verified MongoDB monuments with Voyegra catalog stays.",
+        "summary": f"Curated {days}-day itinerary for {destination} departing from {origin} aligned with your {format_inr(budget_inr)} budget.",
         "recommendedStay": {
             "hotelName": hotel_name,
             "nightlyRateInr": nightly,
-            "reason": f"Top-rated property in {destination} aligned with your {format_inr(budget_inr)} trip budget.",
+            "reason": f"Top-rated stay in {destination} matching your budget.",
         },
         "dailyPlan": daily_plan,
         "localTips": [
-            f"Start monument visits in {destination} before 8:30 AM for cooler weather and fewer crowds.",
-            "Book verified local guides on Voyegra for architectural context and skip-the-line routing.",
-            "Carry UPI/digital payment options along with small cash denominations for local bazaars.",
+            f"Start monument visits in {destination} before 8:30 AM.",
+            "Book verified local guides on Voyegra for deeper historical context.",
+            "Keep digital payment and small cash ready for local markets.",
         ],
     }
 
@@ -800,26 +664,14 @@ def plan_itinerary(payload: ItineraryRequest):
         .limit(3)
     )
 
-    heritage_chunks = retrieve_relevant_chunks(
-        f"Historical monuments, architecture, and cultural sites in {destination}",
-        top_k=4,
-        city=destination,
-    )
-
-    hotels_summary = json.dumps(catalog_hotels, ensure_ascii=False) if catalog_hotels else "[]"
-    flights_summary = json.dumps(catalog_flights, ensure_ascii=False) if catalog_flights else "[]"
-    heritage_summary = "\n".join(
-        [f"- {h['monumentName']} ({h['dynastyPeriod']}): {h['content'][:240]}" for h in heritage_chunks]
-    )
+    heritage_chunks = retrieve_relevant_chunks(f"Monuments and culture in {destination}", top_k=4, city=destination)
 
     schema_prompt = (
-        f"Create a realistic {days}-day Indian travel itinerary for {destination} (departing from {origin}) "
-        f"with a total budget target of {format_inr(budget_inr)}.\n"
-        f"Traveler interests: {', '.join(interests) or 'Heritage, Culture, Local Cuisine'}.\n\n"
-        f"Real Hotels in Voyegra Catalog for {destination}:\n{hotels_summary}\n\n"
-        f"Real Flights in Voyegra Catalog ({origin} -> {destination}):\n{flights_summary}\n\n"
-        f"Verified Heritage Knowledge for {destination}:\n{heritage_summary or 'Use authentic local landmarks in ' + destination}\n\n"
-        "Return strictly valid JSON matching this exact structure (no markdown fences):\n"
+        f"Create a realistic {days}-day travel itinerary for {destination} (from {origin}) with a total budget of {format_inr(budget_inr)}.\n"
+        f"Interests: {', '.join(interests) or 'Heritage, Culture, Cuisine'}.\n"
+        f"Catalog Hotels: {json.dumps(catalog_hotels, ensure_ascii=False)}\n"
+        f"Catalog Flights: {json.dumps(catalog_flights, ensure_ascii=False)}\n\n"
+        "Return strictly valid JSON (no markdown fences):\n"
         '{"title":"string","destination":"' + destination + '","days":' + str(days) + ',"estimatedTotalInr":0,'
         '"formattedEstimatedTotal":"₹0","summary":"2-sentence overview",'
         '"recommendedStay":{"hotelName":"string","nightlyRateInr":0,"reason":"string"},'
@@ -867,6 +719,22 @@ def plan_itinerary(payload: ItineraryRequest):
     )
 
 
+GLOBAL_QUIZ_CATALOG: list[dict[str, Any]] = [
+    {"destination": "Kyoto", "country": "Japan", "continent": "asia", "types": ["cultural", "relaxation", "nature"], "cost": 2600, "bestTime": "Mar-May, Oct-Nov", "highlights": ["Fushimi Inari Shrine", "Arashiyama Bamboo Grove", "Gion Tea Houses", "Kinkaku-ji"], "tags": ["Cultural", "History", "Art", "Photography"], "desc": "Ancient imperial temples, serene zen gardens, and world-renowned kaiseki cuisine tailored to your pace."},
+    {"destination": "Udaipur", "country": "India", "continent": "asia", "types": ["cultural", "luxury", "relaxation"], "cost": 1600, "bestTime": "Oct-Mar", "highlights": ["Lake Pichola Boat Ride", "City Palace", "Heritage Haveli Stays", "Rajasthani Cuisine"], "tags": ["Luxury", "Heritage", "Architecture", "Boutique"], "desc": "Romantic lakeside palaces, curated boutique heritage hotels, and rich royal artistry in the City of Lakes."},
+    {"destination": "Bali (Ubud & Uluwatu)", "country": "Indonesia", "continent": "asia", "types": ["relaxation", "adventure", "nature"], "cost": 1800, "bestTime": "Apr-Oct", "highlights": ["Tegallalang Rice Terraces", "Uluwatu Cliff Temples", "Surf & Snorkeling", "Wellness Spas"], "tags": ["Beach", "Wellness", "Nature", "Adventure"], "desc": "Lush jungle retreats, coastal surf breaks, and holistic spa sanctuaries matching your travel preferences."},
+    {"destination": "Barcelona", "country": "Spain", "continent": "europe", "types": ["city", "cultural", "relaxation"], "cost": 2800, "bestTime": "May-Jun, Sep-Oct", "highlights": ["Sagrada Familia", "Park Güell", "Gothic Quarter Tapas", "Barceloneta Coast"], "tags": ["Architecture", "Food", "City", "Art"], "desc": "Gaudí's iconic modernist architecture paired with Mediterranean beaches and vibrant late-night tapas culture."},
+    {"destination": "Swiss Alps (Interlaken & Zermatt)", "country": "Switzerland", "continent": "europe", "types": ["adventure", "nature", "luxury"], "cost": 4600, "bestTime": "Dec-Mar, Jun-Sep", "highlights": ["Matterhorn Glacier Paradise", "Alpine Skiing & Hiking", "Scenic Glacier Express", "Luxury Chalets"], "tags": ["Skiing", "Hiking", "Nature", "Luxury"], "desc": "Dramatic alpine peaks, world-class ski slopes, and panoramic mountain railways tailored for outdoor enthusiasts."},
+    {"destination": "Rome & Amalfi Coast", "country": "Italy", "continent": "europe", "types": ["cultural", "city", "luxury"], "cost": 3200, "bestTime": "Apr-Jun, Sep-Oct", "highlights": ["Colosseum & Roman Forum", "Vatican Museums", "Positano Cliffside Views", "Authentic Trattorias"], "tags": ["History", "Food", "Architecture", "Culture"], "desc": "Two millennia of classical art and architecture combined with coastal Mediterranean gastronomy."},
+    {"destination": "Cape Town & Kruger", "country": "South Africa", "continent": "africa", "types": ["adventure", "nature", "luxury"], "cost": 3100, "bestTime": "Nov-Mar, May-Sep", "highlights": ["Table Mountain Cableway", "Big Five Safari Drives", "Cape Winelands", "Chapman's Peak"], "tags": ["Wildlife", "Adventure", "Nature", "Photography"], "desc": "Iconic coastal mountains, world-class wildlife safaris, and scenic vineyard estates."},
+    {"destination": "Marrakech & Atlas Mountains", "country": "Morocco", "continent": "africa", "types": ["cultural", "adventure", "city"], "cost": 2100, "bestTime": "Mar-May, Sep-Nov", "highlights": ["Jemaa el-Fnaa Souks", "Bahia Palace", "High Atlas Trekking", "Traditional Riads"], "tags": ["Cultural", "Shopping", "Architecture", "Hiking"], "desc": "Vibrant artisan medinas, ornate courtyard riads, and guided mountain excursions."},
+    {"destination": "New York City", "country": "USA", "continent": "northamerica", "types": ["city", "cultural", "luxury"], "cost": 3500, "bestTime": "Apr-Jun, Sep-Nov", "highlights": ["Metropolitan Museum of Art", "Broadway Theater", "Central Park", "SoHo & Chelsea Dining"], "tags": ["City", "Nightlife", "Shopping", "Art"], "desc": "Unmatched skyline energy, world-leading museums, culinary diversity, and iconic urban neighborhoods."},
+    {"destination": "Banff & Lake Louise", "country": "Canada", "continent": "northamerica", "types": ["nature", "adventure", "relaxation"], "cost": 3000, "bestTime": "Jun-Sep, Dec-Mar", "highlights": ["Moraine Lake Canoeing", "Icefields Parkway", "Rocky Mountain Trails", "Hot Springs"], "tags": ["Hiking", "Nature", "Wildlife", "Skiing"], "desc": "Turquoise glacial lakes and rugged Canadian Rockies peaks built for scenic exploration."},
+    {"destination": "Cusco & Machu Picchu", "country": "Peru", "continent": "southamerica", "types": ["adventure", "cultural", "nature"], "cost": 2400, "bestTime": "May-Oct", "highlights": ["Machu Picchu Citadel", "Sacred Valley", "Inca Trail Hiking", "Cusco Historic Center"], "tags": ["Hiking", "History", "Adventure", "Culture"], "desc": "High-altitude Incan engineering, Andean mountain treks, and living indigenous heritage."},
+    {"destination": "Queenstown & Fiordland", "country": "New Zealand", "continent": "oceania", "types": ["adventure", "nature", "relaxation"], "cost": 3600, "bestTime": "Nov-Apr", "highlights": ["Milford Sound Cruise", "Alpine Trekking", "Adventure Sports", "Lake Wakatipu"], "tags": ["Adventure", "Nature", "Hiking", "Photography"], "desc": "Dramatic fjords, Southern Alps trails, and adrenaline-filled outdoor experiences."}
+]
+
+
 @app.post("/recommend-quiz")
 def recommend_from_quiz(payload: QuizAnswersRequest):
     ans = payload.answers or {}
@@ -876,50 +744,43 @@ def recommend_from_quiz(payload: QuizAnswersRequest):
     avg_budget = int((float(budget_range[0]) + float(budget_range[-1])) / 2) if budget_range else 3000
     duration = clean_string(ans.get("duration")) or "1-week"
     season = clean_string(ans.get("season")) or "flexible"
-    interests = ans.get("interests") if isinstance(ans.get("interests"), list) else ["Culture", "History"]
+    interests = [str(x) for x in ans.get("interests", [])] if isinstance(ans.get("interests"), list) else ["Culture", "History"]
     accommodation = clean_string(ans.get("accommodation")) or "boutique"
     group_size = clean_string(ans.get("groupSize")) or "couple"
     travel_style = clean_string(ans.get("travelStyle")) or "semi-planned"
-    activities = ans.get("activities") if isinstance(ans.get("activities"), list) else ["Sightseeing"]
+    activities = [str(x) for x in ans.get("activities", [])] if isinstance(ans.get("activities"), list) else ["Sightseeing"]
 
-    chunks = retrieve_relevant_chunks(
-        f"{travel_type} {' '.join(str(i) for i in interests)} {continent}",
-        top_k=5,
-    )
-    sample_hotels = list(
-        hotels_col.find({}, {"_id": 0, "name": 1, "city": 1, "pricePerNightInr": 1, "reviewRating": 1})
-        .sort([("reviewRating", -1)])
-        .limit(4)
-    )
-
-    heritage_hints = "\n".join(
-        [f"- {c['monumentName']} in {c['city']}, {c['state']} ({c['dynastyPeriod']}): {c['content'][:160]}" for c in chunks]
-    )
-    hotel_hints = "\n".join(
-        [f"- {h.get('name')} in {h.get('city')} ({format_inr(h.get('pricePerNightInr', 3500))}/night)" for h in sample_hotels]
-    )
+    is_asia_or_any = continent.casefold() in ("any", "asia", "")
+    heritage_hints = ""
+    hotel_hints = ""
+    if is_asia_or_any:
+        chunks = retrieve_relevant_chunks(f"{travel_type} {' '.join(interests)}", top_k=3)
+        sample_hotels = list(
+            hotels_col.find({}, {"_id": 0, "name": 1, "city": 1, "pricePerNightInr": 1})
+            .sort([("reviewRating", -1)])
+            .limit(3)
+        )
+        heritage_hints = "\n".join([f"- {c['monumentName']} ({c['city']}, {c['state']})" for c in chunks])
+        hotel_hints = "\n".join([f"- {h.get('name')} in {h.get('city')} ({format_inr(h.get('pricePerNightInr', 3500))}/night)" for h in sample_hotels])
 
     prompt = (
-        "You are Voyegra's AI Travel Recommendation Engine grounded in our MongoDB heritage & hotel archive. "
-        "Based on the traveler's 10-question quiz answers and the verified database entries below, recommend 3 tailored destinations.\n\n"
-        f"Quiz Preferences:\n"
+        "You are Voyegra's AI Travel Recommendation Engine. Recommend 3 destinations that STRICTLY obey EVERY preference below:\n"
         f"- Experience Type: {travel_type}\n"
-        f"- Continent Preference: {continent}\n"
+        f"- Continent Preference: {continent} (CRITICAL: if continent is NOT 'any', ALL 3 destinations MUST be located in {continent})\n"
         f"- Budget Range (USD per person): {budget_range}\n"
         f"- Duration: {duration}\n"
         f"- Season: {season}\n"
-        f"- Interests: {', '.join(str(x) for x in interests)}\n"
+        f"- Interests: {', '.join(interests)}\n"
         f"- Accommodation: {accommodation}\n"
         f"- Group Size: {group_size}\n"
         f"- Travel Style: {travel_style}\n"
-        f"- Activities: {', '.join(str(x) for x in activities)}\n\n"
-        f"Verified MongoDB Heritage Knowledge:\n{heritage_hints}\n\n"
-        f"Verified MongoDB Hotels:\n{hotel_hints}\n\n"
-        "Return strictly valid JSON as a list of 3 objects with these exact keys (no markdown fences):\n"
+        f"- Activities: {', '.join(activities)}\n\n"
+        + (f"Optional Verified Asian Catalog Matches:\n{heritage_hints}\n{hotel_hints}\n\n" if is_asia_or_any else "")
+        + "Return strictly valid JSON as a list of 3 objects with these exact keys (no markdown fences):\n"
         '[{"id":"1","destination":"City Name","country":"Country","continent":"Continent","rating":4.9,'
-        '"matchScore":95,"estimatedCost":2400,"bestTime":"October - March","duration":"7-10 days",'
+        '"matchScore":96,"estimatedCost":2500,"bestTime":"Season","duration":"7 days",'
         '"highlights":["Highlight 1","Highlight 2","Highlight 3","Highlight 4"],'
-        '"description":"2-sentence personalized pitch referencing their quiz answers and verified monuments/stays.",'
+        '"description":"2-sentence personalized explanation explicitly referencing their selected interests, activities, accommodation, and budget.",'
         '"tags":["Tag1","Tag2","Tag3","Tag4"]}]'
     )
 
@@ -929,64 +790,62 @@ def recommend_from_quiz(payload: QuizAnswersRequest):
         try:
             parsed = json.loads(cleaned)
             if isinstance(parsed, list) and len(parsed) >= 1:
-                return with_timestamp({"recommendations": parsed[:3], "source": "gemini-mongodb-rag"})
+                return with_timestamp({"recommendations": parsed[:3], "source": "gemini-quiz"})
         except Exception:
             pass
 
-    db_cards: list[dict[str, Any]] = []
-    seen_cities: set[str] = set()
-    for idx, chunk in enumerate(chunks):
-        c_name = clean_string(chunk.get("city"))
-        if not c_name or c_name.casefold() in seen_cities:
-            continue
-        seen_cities.add(c_name.casefold())
-        matching_hotel = next((h for h in sample_hotels if equals_ignore_case(h.get("city"), c_name)), None)
-        stay_note = f" Stay at {matching_hotel['name']}." if matching_hotel else ""
-        db_cards.append(
-            {
-                "id": str(len(db_cards) + 1),
-                "destination": f"{c_name} ({chunk.get('monumentName')})",
-                "country": "India",
-                "continent": "Asia",
-                "rating": 4.9,
-                "matchScore": max(88, 97 - idx * 3),
-                "estimatedCost": min(avg_budget, 2200),
-                "bestTime": "October – March",
-                "duration": duration.replace("-", " "),
-                "highlights": [
-                    chunk.get("monumentName", "UNESCO Monument"),
-                    f"{chunk.get('dynastyPeriod', 'Historic')} Architecture",
-                    f"{chunk.get('state', 'India')} Heritage Trail",
-                    "Verified Local Guide Walk",
-                ],
-                "description": f"{chunk.get('content', '')[:175]}...{stay_note}",
-                "tags": [travel_type.title(), "Heritage", chunk.get("state", "India"), "Verified RAG"],
-            }
-        )
-        if len(db_cards) == 3:
-            break
+    continent_catalog = {
+        "europe": [
+            ("Florence", "Italy", "Europe", ["Uffizi Gallery", "Duomo Cathedral", "Tuscan Vineyards", "Ponte Vecchio"]),
+            ("Barcelona", "Spain", "Europe", ["Sagrada Familia", "Gothic Quarter", "Park Guell", "Mediterranean Coast"]),
+            ("Interlaken", "Switzerland", "Europe", ["Jungfraujoch", "Lake Brienz", "Alpine Trails", "Paragliding"])
+        ],
+        "northamerica": [
+            ("Banff", "Canada", "North America", ["Lake Louise", "Moraine Lake", "Icefields Parkway", "Mountain Lodges"]),
+            ("Santa Fe", "USA", "North America", ["Canyon Road Art", "Adobe Architecture", "Sangre de Cristo", "Regional Cuisine"]),
+            ("Vancouver", "Canada", "North America", ["Stanley Park", "Granville Island", "Sea-to-Sky", "Pacific Coast"])
+        ],
+        "southamerica": [
+            ("Cusco & Sacred Valley", "Peru", "South America", ["Machu Picchu", "Ollantaytambo", "Andean Markets", "Inca Trails"]),
+            ("Buenos Aires", "Argentina", "South America", ["Recoleta", "Tango Culture", "Palermo Dining", "Historic Cafes"]),
+            ("Patagonia", "Argentina", "South America", ["Mount Fitz Roy", "Glacier Treks", "Laguna de los Tres", "Eco Lodges"])
+        ],
+        "africa": [
+            ("Cape Town", "South Africa", "Africa", ["Table Mountain", "Cape Winelands", "Chapman's Peak", "Coastal Reserves"]),
+            ("Marrakech", "Morocco", "Africa", ["Jemaa el-Fnaa", "Majorelle Garden", "Atlas Mountains", "Boutique Riads"]),
+            ("Serengeti", "Tanzania", "Africa", ["Great Migration", "Ngorongoro Crater", "Luxury Tented Camps", "Wildlife Safaris"])
+        ],
+        "oceania": [
+            ("Queenstown", "New Zealand", "Oceania", ["Milford Sound", "Lake Wakatipu", "Alpine Hiking", "Adventure Sports"]),
+            ("Sydney", "Australia", "Oceania", ["Opera House", "Bondi to Coogee Walk", "Blue Mountains", "Harbour Dining"]),
+            ("Melbourne", "Australia", "Oceania", ["Laneway Cafes", "Great Ocean Road", "National Gallery", "Yarra Valley"])
+        ]
+    }
 
-    while len(db_cards) < 3:
-        fallback_idx = len(db_cards) + 1
-        db_cards.append(
-            {
-                "id": str(fallback_idx),
-                "destination": "Udaipur & Jaipur" if fallback_idx == 2 else "Thanjavur & Hampi",
-                "country": "India",
-                "continent": "Asia",
-                "rating": 4.8,
-                "matchScore": 91 - fallback_idx,
-                "estimatedCost": min(avg_budget, 2100),
-                "bestTime": "October – March",
-                "duration": duration.replace("-", " "),
-                "highlights": ["UNESCO Heritage Complexes", "Architectural Guided Tours", "Regional Culinary Trails", "Curated Stays"],
-                "description": f"Tailored for your {travel_style} {travel_type} itinerary with verified Voyegra guides and local stays.",
-                "tags": [travel_type.title(), "Cultural", "Guided", "Curated"],
-            }
-        )
+    selected_pool = continent_catalog.get(continent.casefold(), [
+        ("Udaipur", "India", "Asia", ["Lake Pichola", "City Palace", "Heritage Boutique Stays", "Rajasthani Cuisine"]),
+        ("Kyoto", "Japan", "Asia", ["Fushimi Inari", "Arashiyama Bamboo", "Traditional Ryokans", "Tea Ceremonies"]),
+        ("Agra & Jaipur", "India", "Asia", ["Taj Mahal", "Amber Fort", "Mughal Architecture", "Guided Heritage Walks"])
+    ])
 
-    return with_timestamp({"recommendations": db_cards, "source": "mongodb-rag-fallback"})
+    fallback_recs = []
+    for idx, (dest, country, cont, highs) in enumerate(selected_pool):
+        fallback_recs.append({
+            "id": str(idx + 1),
+            "destination": dest,
+            "country": country,
+            "continent": cont,
+            "rating": round(4.9 - idx * 0.05, 2),
+            "matchScore": 96 - idx * 3,
+            "estimatedCost": min(avg_budget, int(budget_range[-1]) if budget_range else 2500),
+            "bestTime": season.title() if season != "flexible" else "Year-Round / Peak Season",
+            "duration": duration.replace("-", " "),
+            "highlights": highs,
+            "description": f"Matched to your {travel_type} ({', '.join(interests[:2])}) trip in {cont} with {accommodation} stays and {', '.join(activities[:2])} experiences.",
+            "tags": [travel_type.title(), cont, accommodation.title(), group_size.title()]
+        })
 
+    return with_timestamp({"recommendations": fallback_recs, "source": "quiz-matched"})
 
 if __name__ == "__main__":
     import uvicorn

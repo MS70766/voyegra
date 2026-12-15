@@ -1,11 +1,18 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { coreApi } from '../lib/apiClient';
+import { coreApi, getStoredAuthToken, setStoredAuthToken } from '../lib/apiClient';
 
 const AuthContext = createContext(undefined);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const normalizeUser = (userData) => ({
+    ...userData,
+    name: userData?.name || userData?.fullName || (userData?.email ? userData.email.split('@')[0] : 'Traveler'),
+    fullName: userData?.fullName || userData?.name || (userData?.email ? userData.email.split('@')[0] : 'Traveler'),
+    avatar: userData?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(userData?.email || 'voyegra')}`
+  });
 
   useEffect(() => {
     try {
@@ -15,18 +22,29 @@ export function AuthProvider({ children }) {
       }
     } catch {
       localStorage.removeItem('voyagera_user');
-    } finally {
+    }
+
+    if (getStoredAuthToken()) {
+      coreApi.get('/auth/me')
+        .then((res) => {
+          if (res?.user) {
+            const norm = normalizeUser(res.user);
+            setUser(norm);
+            localStorage.setItem('voyagera_user', JSON.stringify(norm));
+          }
+        })
+        .catch(() => {})
+        .finally(() => setIsLoading(false));
+    } else {
       setIsLoading(false);
     }
   }, []);
 
-  const signIn = (userData) => {
-    const normalized = {
-      ...userData,
-      name: userData?.name || userData?.fullName || (userData?.email ? userData.email.split('@')[0] : 'Traveler'),
-      fullName: userData?.fullName || userData?.name || (userData?.email ? userData.email.split('@')[0] : 'Traveler'),
-      avatar: userData?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(userData?.email || 'voyegra')}`
-    };
+  const signIn = (userData, token = '') => {
+    if (token) {
+      setStoredAuthToken(token);
+    }
+    const normalized = normalizeUser(userData);
     setUser(normalized);
     localStorage.setItem('voyagera_user', JSON.stringify(normalized));
   };
@@ -37,7 +55,7 @@ export function AuthProvider({ children }) {
       password
     });
     const userObj = res.user || { email: email.trim() };
-    signIn(userObj);
+    signIn(userObj, res.token || '');
     return userObj;
   };
 
@@ -48,7 +66,17 @@ export function AuthProvider({ children }) {
       password
     });
     const userObj = res.user || { fullName: fullName.trim(), email: email.trim() };
-    signIn(userObj);
+    signIn(userObj, res.token || '');
+    return userObj;
+  };
+
+  const resetPasswordWithApi = async (email, newPassword) => {
+    const res = await coreApi.post('/auth/reset-password', {
+      email: email.trim(),
+      newPassword
+    });
+    const userObj = res.user || { email: email.trim() };
+    signIn(userObj, res.token || '');
     return userObj;
   };
 
@@ -63,6 +91,7 @@ export function AuthProvider({ children }) {
 
   const signOut = async () => {
     await coreApi.post('/auth/logout', {}).catch(() => {});
+    setStoredAuthToken('');
     setUser(null);
     localStorage.removeItem('voyagera_user');
   };
@@ -73,6 +102,7 @@ export function AuthProvider({ children }) {
     signIn,
     loginWithApi,
     registerWithApi,
+    resetPasswordWithApi,
     updateProfile,
     signOut,
     isLoading

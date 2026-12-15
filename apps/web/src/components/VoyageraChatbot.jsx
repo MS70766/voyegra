@@ -52,7 +52,7 @@ export function VoyageraChatbot() {
             setMessages(prev => [...prev, {
                 id: (Date.now() + 1).toString(),
                 type: 'bot',
-                content: (res.answer || botResponses.default) + sourcesText,
+                content: ((res.answer || botResponses.default).replace(/\*\*/g, '')) + sourcesText,
                 timestamp: new Date()
             }]);
         }

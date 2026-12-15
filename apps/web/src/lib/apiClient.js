@@ -1,6 +1,9 @@
 const API_BASE = (import.meta.env.VITE_API_BASE || '/api').trim();
 const AI_BASE = (import.meta.env.VITE_AI_BASE || '/ai').trim();
 
+const getResponseCache = new Map();
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
 export function isNullOrWhitespace(value) {
   return typeof value !== 'string' || value.trim().length === 0;
 }
@@ -15,18 +18,32 @@ export function formatInr(amount) {
   }).format(Math.round(num));
 }
 
+function isCacheableGet(path) {
+  return path.startsWith('/catalog/') || path.startsWith('/guides') || path.startsWith('/monuments');
+}
+
 async function request(baseUrl, path, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const cacheKey = `${baseUrl}${path}`;
+
+  if (method === 'GET' && isCacheableGet(path)) {
+    const cached = getResponseCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.data;
+    }
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     ...(options.headers || {})
   };
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 35000);
 
   let response;
   try {
-    response = await fetch(`${baseUrl}${path}`, {
+    response = await fetch(cacheKey, {
       ...options,
       signal: controller.signal,
       credentials: 'include',
@@ -34,9 +51,9 @@ async function request(baseUrl, path, options = {}) {
     });
   } catch (networkErr) {
     if (networkErr?.name === 'AbortError') {
-      throw new Error('Request timed out after 20s. Please verify backend services are running.');
+      throw new Error('Server took longer than expected to respond. Please retry.');
     }
-    throw new Error('Cannot reach backend server. Ensure api-core (:5000) and ai-engine (:8000) are running.');
+    throw new Error('Unable to connect to Voyegra servers. Please check your connection.');
   } finally {
     clearTimeout(timer);
   }
@@ -52,6 +69,14 @@ async function request(baseUrl, path, options = {}) {
     err.status = response.status;
     err.payload = payload;
     throw err;
+  }
+
+  if (method === 'GET' && isCacheableGet(path)) {
+    getResponseCache.set(cacheKey, { data: payload, expiresAt: Date.now() + CACHE_TTL_MS });
+  } else if (method !== 'GET') {
+    for (const key of getResponseCache.keys()) {
+      if (key.includes('/guides')) getResponseCache.delete(key);
+    }
   }
 
   return payload;
