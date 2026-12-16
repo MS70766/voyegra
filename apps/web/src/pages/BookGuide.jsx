@@ -23,7 +23,6 @@ const humanGuides = [
         reviews: 127,
         price: 85,
         languages: ['Spanish', 'English', 'French'],
-        image: '/placeholder.svg',
         verified: true,
         description: 'Expert local guide with 8 years of experience showcasing Barcelona\'s hidden gems and cultural heritage.'
     },
@@ -36,7 +35,6 @@ const humanGuides = [
         reviews: 89,
         price: 95,
         languages: ['Japanese', 'English'],
-        image: '/placeholder.svg',
         verified: true,
         description: 'Licensed guide specializing in both traditional and modern Tokyo experiences.'
     },
@@ -49,7 +47,6 @@ const humanGuides = [
         reviews: 156,
         price: 75,
         languages: ['English', 'German'],
-        image: '/placeholder.svg',
         verified: true,
         description: 'History graduate with extensive knowledge of London\'s rich heritage and royal history.'
     }
@@ -339,7 +336,6 @@ export default function BookGuide() {
               <Card className="max-w-xl mx-auto mb-8 border-emerald/20">
                 <CardContent className="pt-6 space-y-4">
                   <div className="flex items-start gap-4">
-                    <img src={selectedGuide.image} alt={selectedGuide.name} className="w-20 h-20 rounded-lg object-cover"/>
                     <div className="text-left flex-1">
                       <p className="font-semibold text-lg">{selectedGuide.name}</p>
                       <p className="text-sm text-muted-foreground flex items-center gap-1 mb-2">
@@ -402,7 +398,6 @@ export default function BookGuide() {
                 setBookingStep('payment');
             }}>
                 <div className="rounded-xl border border-emerald/20 bg-emerald/5 p-4 flex items-center gap-4">
-                  <img src={selectedGuide.image} alt={selectedGuide.name} className="w-16 h-16 rounded-lg object-cover"/>
                   <div className="flex-1">
                     <p className="font-semibold">{selectedGuide.name}</p>
                     <p className="text-sm text-muted-foreground">{selectedGuide.location} · {formatPrice(selectedGuide.price, selectedGuide.location)}/hour</p>
@@ -782,19 +777,17 @@ export default function BookGuide() {
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {(showAllGuides ? guidesList : guidesList.slice(0, 3)).map((guide) => (<Card key={guide.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 travel-card">
-                  <div className="relative">
-                    <img src={guide.image} alt={guide.name} className="w-full h-48 object-cover"/>
-                    {guide.verified && (<Badge className="absolute top-4 right-4 bg-emerald/90 text-white">
-                        <Shield className="h-3 w-3 mr-1"/>
-                        Verified
-                      </Badge>)}
-                  </div>
-                  
+              {guidesList.map((guide) => (<Card key={guide.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 travel-card">
                   <CardContent className="p-6">
                     <div className="flex items-start justify-between mb-4">
                       <div>
-                        <h3 className="font-semibold text-lg">{guide.name}</h3>
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <h3 className="font-semibold text-lg">{guide.name}</h3>
+                          {guide.verified && (<Badge className="bg-emerald/15 text-emerald border border-emerald/30 text-xs">
+                              <Shield className="h-3 w-3 mr-1"/>
+                              Verified
+                            </Badge>)}
+                        </div>
                         <p className="text-sm text-muted-foreground flex items-center gap-1">
                           <MapPin className="h-4 w-4"/>
                           {guide.location}
@@ -841,12 +834,7 @@ export default function BookGuide() {
                 </Card>))}
             </div>
 
-            {guidesList.length > 3 && (<div className="text-center mt-12">
-                <Button variant="outline" className="border-emerald text-emerald hover:bg-emerald hover:text-white" onClick={() => setShowAllGuides((prev) => !prev)}>
-                  {showAllGuides ? 'Show Fewer Guides' : `View All Guides (${guidesList.length})`}
-                </Button>
-              </div>)}
-          </div>
+            </div>
         </section>)}
 
       {/* Booking Form for Human Guides */}
