@@ -782,7 +782,7 @@ export default function BookGuide() {
             </div>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {(showAllGuides ? humanGuides : guidesList.slice(0, 3)).map((guide) => (<Card key={guide.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 travel-card">
+              {(showAllGuides ? guidesList : guidesList.slice(0, 3)).map((guide) => (<Card key={guide.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 travel-card">
                   <div className="relative">
                     <img src={guide.image} alt={guide.name} className="w-full h-48 object-cover"/>
                     {guide.verified && (<Badge className="absolute top-4 right-4 bg-emerald/90 text-white">
@@ -841,9 +841,9 @@ export default function BookGuide() {
                 </Card>))}
             </div>
 
-            {!showAllGuides && (<div className="text-center mt-12">
-                <Button variant="outline" className="border-emerald text-emerald hover:bg-emerald hover:text-white" onClick={() => setShowAllGuides(true)}>
-                  View All Guides ({guidesList.length})
+            {guidesList.length > 3 && (<div className="text-center mt-12">
+                <Button variant="outline" className="border-emerald text-emerald hover:bg-emerald hover:text-white" onClick={() => setShowAllGuides((prev) => !prev)}>
+                  {showAllGuides ? 'Show Fewer Guides' : `View All Guides (${guidesList.length})`}
                 </Button>
               </div>)}
           </div>
