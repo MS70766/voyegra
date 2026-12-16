@@ -279,28 +279,58 @@ export default function BookGuide() {
             navigate('/signin', { state: { from: '/book-guide' } });
             return;
         }
-        if (!formData.destination.trim()) {
-            setGuideSearchError('Enter a destination to find a suitable guide.');
+        const query = formData.destination.trim().toLowerCase();
+        if (!query) {
+            setGuideSearchError('Enter a destination city to find a suitable guide.');
             return;
         }
-        const destination = formData.destination.toLowerCase();
-        const matchingGuide = guidesList.find(guide => {
-            const matchesDestination = guide.location.toLowerCase().includes(destination) ||
-                destination.includes(guide.location.split(',')[0].toLowerCase()) ||
-                destination.includes(guide.location.split(',')[1]?.trim().toLowerCase() || '');
-            const matchesBudget = !formData.budget || (formData.budget === 'budget' ? guide.price <= 65 :
-                formData.budget === 'standard' ? guide.price > 65 && guide.price <= 85 :
-                    guide.price > 85);
-            const matchesLanguage = !formData.language || formData.language === 'other' || guide.languages.some(language => language.toLowerCase() === formData.language);
-            return matchesDestination && matchesBudget && matchesLanguage;
+
+        const destinationMatches = guidesList.filter((guide) => {
+            const cityPart = guide.location.split(',')[0].trim().toLowerCase();
+            return (
+                guide.location.toLowerCase().includes(query) ||
+                query.includes(cityPart) ||
+                guide.specialties.some((s) => s.toLowerCase().includes(query)) ||
+                guide.name.toLowerCase().includes(query)
+            );
         });
-        if (!matchingGuide) {
-            setGuideSearchError(`No demo guide matches ${formData.destination} and the selected preferences. Adjust the destination, budget, or language, or choose a guide from the list above.`);
+
+        if (destinationMatches.length === 0) {
+            const availableCities = Array.from(new Set(guidesList.map((g) => g.location.split(',')[0].trim()))).join(', ');
+            setGuideSearchError(`No verified guide is available in "${formData.destination}". Available cities: ${availableCities}.`);
             document.getElementById('available-guides')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             return;
         }
+
+        const interestTokens = formData.interests.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+        const scored = destinationMatches.map((guide) => {
+            let score = 1;
+            const rateInr = guide.hourlyRateInr || Math.round(guide.price * 82);
+            const matchesBudget =
+                !formData.budget ||
+                (formData.budget === 'budget'
+                    ? rateInr <= 800
+                    : formData.budget === 'standard'
+                      ? rateInr > 800 && rateInr <= 1000
+                      : rateInr > 1000);
+            if (matchesBudget) score += 3;
+
+            const matchesLanguage =
+                !formData.language ||
+                formData.language === 'other' ||
+                guide.languages.some((lang) => lang.toLowerCase() === formData.language.toLowerCase());
+            if (matchesLanguage) score += 3;
+
+            if (interestTokens.length > 0) {
+                const haystack = `${guide.specialties.join(' ')} ${guide.description}`.toLowerCase();
+                score += interestTokens.filter((tok) => haystack.includes(tok)).length;
+            }
+            return { guide, score };
+        });
+
+        scored.sort((a, b) => b.score - a.score || b.guide.rating - a.guide.rating);
         setGuideSearchError('');
-        beginGuideBooking(matchingGuide);
+        beginGuideBooking(scored[0].guide);
     };
     // Payment success view
     if (bookingStep === 'success') {
@@ -853,7 +883,14 @@ export default function BookGuide() {
                   <div className="grid md:grid-cols-2 gap-6">
                     <div>
                       <Label htmlFor="guide-destination">Destination</Label>
-                      <Input id="guide-destination" placeholder="City or country" value={formData.destination} onChange={(event) => { handleInputChange('destination', event.target.value); setGuideSearchError(''); }} required/>
+                      <Input id="guide-destination" placeholder="e.g. Agra, Jaipur, Delhi, Ahmedabad, Udaipur..." value={formData.destination} onChange={(event) => { handleInputChange('destination', event.target.value); setGuideSearchError(''); }} required/>
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        {Array.from(new Set(guidesList.map((g) => g.location.split(',')[0].trim()))).map((city) => (
+                          <Button key={city} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { handleInputChange('destination', city); setGuideSearchError(''); }}>
+                            {city}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                     <div>
                       <Label htmlFor="guide-date">Preferred Date</Label>
@@ -896,9 +933,9 @@ export default function BookGuide() {
                           <SelectValue placeholder="Budget"/>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="budget">$45-65/hour</SelectItem>
-                          <SelectItem value="standard">$65-85/hour</SelectItem>
-                          <SelectItem value="premium">$85+/hour</SelectItem>
+                          <SelectItem value="budget">₹500 – ₹800/hour</SelectItem>
+                          <SelectItem value="standard">₹800 – ₹1,000/hour</SelectItem>
+                          <SelectItem value="premium">₹1,000+/hour</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -917,10 +954,12 @@ export default function BookGuide() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="english">English</SelectItem>
-                        <SelectItem value="spanish">Spanish</SelectItem>
+                        <SelectItem value="hindi">Hindi</SelectItem>
+                        <SelectItem value="gujarati">Gujarati</SelectItem>
+                        <SelectItem value="marathi">Marathi</SelectItem>
+                        <SelectItem value="rajasthani">Rajasthani</SelectItem>
                         <SelectItem value="french">French</SelectItem>
                         <SelectItem value="german">German</SelectItem>
-                        <SelectItem value="japanese">Japanese</SelectItem>
                         <SelectItem value="other">Other</SelectItem>
                       </SelectContent>
                     </Select>
