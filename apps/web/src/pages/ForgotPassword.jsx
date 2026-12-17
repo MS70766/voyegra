@@ -46,7 +46,7 @@ export default function ForgotPassword() {
 
     return (
         <div className="min-h-screen bg-background flex items-center justify-center pt-28 pb-16">
-            <div className="container mx-auto px-6 lg:px-8 max-w-md">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-md">
                 <Link to="/signin" className="inline-flex items-center gap-2 text-sapphire hover:text-sapphire-dark mb-6 text-sm">
                     <ArrowLeft className="h-4 w-4" />
                     Back to Sign In

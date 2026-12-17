@@ -324,7 +324,7 @@ export default function AIRecommendations() {
         {/* Results Header */}
         <section className="relative py-24 overflow-hidden">
           <div className="absolute inset-0 parallax-bg opacity-40"/>
-          <div className="container mx-auto px-6 lg:px-8 relative z-10">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="text-center max-w-4xl mx-auto">
               <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
                 <Sparkles className="h-5 w-5 text-sapphire"/>
@@ -332,7 +332,7 @@ export default function AIRecommendations() {
                   AI Recommendations Ready
                 </span>
               </div>
-              <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
                 YOUR PERFECT DESTINATIONS
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -347,7 +347,7 @@ export default function AIRecommendations() {
 
         {/* Recommendations Grid (Text & Metadata Cards Only — No Destination Images) */}
         <section className="py-20">
-          <div className="container mx-auto px-6 lg:px-8">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
               {recommendations.map((rec, index) => (<Card key={rec.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 travel-card border-sapphire/20">
                   <CardContent className="p-6">
@@ -422,7 +422,7 @@ export default function AIRecommendations() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Button className="bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={() => saveRecommendation(rec)} variant={savedRecommendationIds.includes(rec.id) ? 'secondary' : 'default'}>
                         <Heart className={`h-4 w-4 mr-1 ${savedRecommendationIds.includes(rec.id) ? 'fill-current' : ''}`}/>
                         {savedRecommendationIds.includes(rec.id) ? 'Saved' : 'Save'}
@@ -448,7 +448,7 @@ export default function AIRecommendations() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Bot className="h-5 w-5 text-sapphire"/>
@@ -456,7 +456,7 @@ export default function AIRecommendations() {
                 AI-Powered Travel Recommendations
               </span>
             </div>
-            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               DISCOVER YOUR PERFECT DESTINATION
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-12">
@@ -469,7 +469,7 @@ export default function AIRecommendations() {
 
       {/* Questionnaire */}
       <section className="py-20">
-        <div className="container mx-auto px-6 lg:px-8 max-w-4xl">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
           <div className="mb-12">
             <div className="flex items-center justify-between mb-4">
               <span className="text-sm font-medium">Question {currentStep + 1} of {questionnaire.length}</span>

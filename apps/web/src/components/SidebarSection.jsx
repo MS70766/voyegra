@@ -17,7 +17,7 @@ export function SidebarSection() {
           <div className="lg:col-span-2 flex justify-center">
             <div className="relative">
               {/* Phone Frame */}
-              <div className="w-72 h-[600px] bg-gray-900 rounded-[3rem] p-2">
+              <div className="w-full max-w-[18rem] h-[480px] sm:h-[600px] mx-auto bg-gray-900 rounded-[3rem] p-2">
                 <div className="w-full h-full bg-white rounded-[2.5rem] overflow-hidden relative">
                   {/* Status Bar */}
                   <div className="h-6 bg-gray-100"/>
@@ -51,7 +51,7 @@ export function SidebarSection() {
                     {/* Visitor Information */}
                     <div className="bg-gray-50 rounded-xl p-4">
                       <h4 className="font-semibold text-sm mb-3">Visitor Information Center</h4>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {['Tourism Portal', 'Tourism Guidance', 'Monument', 'Museum'].map((item, index) => (<div key={index} className="text-center">
                             <div className="w-8 h-8 bg-blue-100 rounded-lg mx-auto mb-1"/>
                             <span className="text-xs text-gray-600">{item}</span>
@@ -77,7 +77,7 @@ export function SidebarSection() {
             </div>
 
             {/* Image Grid */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {discoverImages.map((img, index) => (<div key={index} className="aspect-[4/3] rounded-xl overflow-hidden hover:scale-105 transition-transform duration-300 cursor-pointer">
                   <img src={img} alt={`Discover Turkey ${index + 1}`} className="w-full h-full object-cover"/>
                 </div>))}

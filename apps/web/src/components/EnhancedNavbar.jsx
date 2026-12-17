@@ -30,7 +30,7 @@ export function EnhancedNavbar() {
           <span className="font-medium">AI Recommendations</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="w-80 glass border-0 shadow-2xl">
+      <DropdownMenuContent align="center" className="w-[calc(100vw-2rem)] sm:w-80 glass border-0 shadow-2xl">
         <div className="p-4">
           <h3 className="font-heading text-lg mb-3 text-blue">Personalized for You</h3>
           <div className="space-y-3">
@@ -87,7 +87,7 @@ export function EnhancedNavbar() {
     return (<nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-out ${isScrolled
             ? 'glass border-b border-border/50 backdrop-blur-xl shadow-lg'
             : 'bg-transparent'}`}>
-      <div className="container mx-auto px-6 lg:px-8">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-20">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-3 group">

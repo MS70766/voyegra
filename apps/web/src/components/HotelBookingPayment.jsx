@@ -197,7 +197,7 @@ export function HotelBookingPayment({ hotel, checkInDate = '', checkOutDate = ''
                     {errors.cardNumber && <p className="text-xs text-destructive mt-1">{errors.cardNumber}</p>}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="expiryDate">Expiry Date (MM/YY) *</Label>
                       <Input id="expiryDate" placeholder="12/25" value={formData.expiryDate} onChange={(e) => handleExpiryChange(e.target.value)} maxLength="5" className={errors.expiryDate ? 'border-destructive' : ''}/>

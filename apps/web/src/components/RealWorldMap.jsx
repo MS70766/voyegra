@@ -6,6 +6,22 @@ import { Calendar, MapPin, Star, X } from 'lucide-react';
 import { touristPlaces } from '@/lib/tourist-places';
 import { aiApi } from '@/lib/apiClient';
 
+function MapResizeHandler({ useMap }) {
+    const map = useMap();
+    useEffect(() => {
+        const handleResize = () => {
+            setTimeout(() => map.invalidateSize(), 180);
+        };
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('orientationchange', handleResize);
+        return () => {
+            window.removeEventListener('resize', handleResize);
+            window.removeEventListener('orientationchange', handleResize);
+        };
+    }, [map]);
+    return null;
+}
+
 function SearchFocus({ useMap, normalizedSearch, match }) {
     const map = useMap();
     useEffect(() => {
@@ -194,11 +210,12 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
     return (<div>
       <Card>
         <CardContent className="p-0 relative">
-          <div ref={containerRef} className="voyagera-atlas-frame relative h-[650px] rounded-xl overflow-hidden shadow-xl">
-            <MapContainer center={[22.5, 79.0]} zoom={4} doubleClickZoom={false} className="voyagera-atlas-map" style={{ height: '650px', width: '100%' }} preferCanvas={true}>
+          <div ref={containerRef} className="voyagera-atlas-frame relative h-[360px] sm:h-[480px] lg:h-[600px] xl:h-[650px] rounded-xl overflow-hidden shadow-xl">
+            <MapContainer center={[22.5, 79.0]} zoom={4} doubleClickZoom={false} className="voyagera-atlas-map" style={{ height: '100%', width: '100%' }} preferCanvas={true}>
               <TileLayer url={atlasTiles} attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Sources: GEBCO, NOAA, National Geographic, Garmin, and GIS User Community'/>
               <TileLayer url={atlasLabels} attribution='&copy; Esri — World Reference Overlay' opacity={0.9}/>
 
+              <MapResizeHandler useMap={useMap}/>
               <SearchFocus useMap={useMap} normalizedSearch={normalizedSearch} match={visiblePlaces[0]}/>
               <ClickHandler />
 
@@ -259,7 +276,7 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
                 popupAnchor: [0, -24]
             })}/>)}
             </MapContainer>
-            <div className="pointer-events-none absolute left-4 top-4 z-[500] rounded-xl border border-white/50 bg-white/85 px-4 py-3 shadow-lg backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-950/80">
+            <div className="pointer-events-none hidden sm:block absolute left-4 top-4 z-[500] rounded-xl border border-white/50 bg-white/85 px-3 py-2.5 sm:px-4 sm:py-3 shadow-lg backdrop-blur-md dark:border-slate-700/60 dark:bg-slate-950/80">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Voyagera Atlas</p>
               <p className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-100">{mode === 'plan' ? 'Build your route' : 'Explore the world'}</p>
               <div className="mt-2 flex items-center gap-3 text-[10px] text-slate-600 dark:text-slate-300">
@@ -272,7 +289,7 @@ export function RealWorldMap({ selectedLocations = [], onLocationClick, savedLoc
         </CardContent>
       </Card>
 
-      {summaryPlace && (<div role="status" aria-live="polite" aria-labelledby="map-summary-title" aria-describedby="map-summary-description" className="pointer-events-none fixed z-[1000] w-[calc(100%-2rem)] max-w-xs max-h-[min(60vh,20rem)] overflow-y-auto rounded-xl border border-sapphire/30 bg-card p-4 shadow-xl" style={{ left: summaryPosition.x, top: summaryPosition.y }}>
+      {summaryPlace && (<div role="status" aria-live="polite" aria-labelledby="map-summary-title" aria-describedby="map-summary-description" className="pointer-events-none fixed z-[1000] w-[calc(100%-2rem)] sm:max-w-xs max-h-[min(55vh,20rem)] overflow-y-auto rounded-xl border border-sapphire/30 bg-card p-4 shadow-xl max-sm:!left-4 max-sm:!top-auto max-sm:bottom-4" style={{ left: summaryPosition.x, top: summaryPosition.y }}>
           <div>
             <p className="mb-1 flex items-center gap-1 text-xs font-medium uppercase tracking-wider text-emerald"><MapPin className="h-3.5 w-3.5"/> Destination summary</p>
             <h2 id="map-summary-title" className="font-haglos text-xl font-bold">{summaryPlace.name}</h2>

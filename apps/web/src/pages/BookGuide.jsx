@@ -338,7 +338,7 @@ export default function BookGuide() {
             return (<div className="min-h-screen bg-background py-20">
           <section className="relative py-24 overflow-hidden">
             <div className="absolute inset-0 parallax-bg opacity-40"/>
-            <div className="container mx-auto px-6 lg:px-8 relative z-10">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
               <div className="text-center max-w-2xl mx-auto">
                 <Button onClick={() => navigate('/')}>
                   Back to Home
@@ -351,12 +351,12 @@ export default function BookGuide() {
         return (<div className="min-h-screen bg-background py-20">
         <section className="relative py-24 overflow-hidden">
           <div className="absolute inset-0 parallax-bg opacity-40"/>
-          <div className="container mx-auto px-6 lg:px-8 relative z-10">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <div className="text-center max-w-2xl mx-auto">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald to-emerald-light mb-8">
                 <CheckCircle className="h-10 w-10 text-white"/>
               </div>
-              <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-8 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-6 sm:mb-8 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
                 BOOKING CONFIRMED
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -389,7 +389,7 @@ export default function BookGuide() {
                 </CardContent>
               </Card>
 
-              <div className="flex gap-4 justify-center">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center">
                 <Button className="bg-gradient-to-r from-emerald to-emerald-dark hover:opacity-90" onClick={() => navigate('/')}>
                   Back to Home
                 </Button>
@@ -407,7 +407,7 @@ export default function BookGuide() {
     }
     if (bookingStep === 'details' && selectedGuide) {
         return (<div className="min-h-screen bg-background py-16">
-        <div className="container mx-auto px-6 lg:px-8 max-w-3xl">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-3xl">
           <button onClick={() => setBookingStep('options')} className="inline-flex items-center gap-2 text-sapphire hover:text-sapphire-dark mb-8 transition-colors">
             <ArrowLeft className="h-4 w-4"/>
             Back to guides
@@ -487,7 +487,7 @@ export default function BookGuide() {
         return (<div className="min-h-screen bg-background">
         <section className="relative py-24 overflow-hidden">
           <div className="absolute inset-0 parallax-bg opacity-40"/>
-          <div className="container mx-auto px-6 lg:px-8 relative z-10">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
             <button onClick={() => {
                 setBookingStep('options');
                 setSelectedGuide(null);
@@ -503,7 +503,7 @@ export default function BookGuide() {
                   Complete Your Booking
                 </span>
               </div>
-              <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-6 sm:mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
                 SECURE PAYMENT
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">
@@ -552,7 +552,7 @@ export default function BookGuide() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Users className="h-5 w-5 text-sapphire"/>
@@ -560,7 +560,7 @@ export default function BookGuide() {
                 Expert Guidance
               </span>
             </div>
-            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               BOOK YOUR TOUR GUIDE
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-12">
@@ -573,8 +573,8 @@ export default function BookGuide() {
 
       {/* Guide Options */}
       <section className="py-20">
-        <div className="container mx-auto px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-12">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-12">
             
             {/* AI Assistant Option */}
             <Card className={`cursor-pointer transition-all duration-300 border-2 ${selectedOption === 'ai'
@@ -614,7 +614,7 @@ export default function BookGuide() {
                           <Input id="destination" placeholder="e.g. Agra, Jaipur, Udaipur, Mumbai..." value={formData.destination} onChange={(e) => handleInputChange('destination', e.target.value)} onClick={(e) => e.stopPropagation()}/>
 <div className="flex flex-wrap gap-1.5 pt-2" onClick={(e) => e.stopPropagation()}>{(upscCities.length > 0 ? upscCities.slice(0, 6) : ["Agra", "Ahmedabad", "Delhi", "Thanjavur"]).map((c) => (<Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { handleInputChange("destination", c); if (assistantActive) activateAssistant(formatStyle, c); }}>{c}</Button>))}</div>
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
                             <Label htmlFor="date">Travel Date</Label>
                             <Input id="date" type="date" value={formData.date} onChange={(e) => handleInputChange('date', e.target.value)}/>
@@ -639,7 +639,7 @@ export default function BookGuide() {
                           <Textarea id="interests" placeholder="What interests you most? (culture, food, adventure, etc.)" value={formData.interests} onChange={(e) => handleInputChange('interests', e.target.value)}/>
                         </div>
                         <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-between gap-2 rounded-lg border border-sapphire/20 bg-background/60 px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sapphire/20 bg-background/60 px-3 py-2">
                             <span className="text-xs font-medium text-muted-foreground">Presentation Pattern:</span>
                             <div className="flex gap-1.5">
                               <Button
@@ -690,7 +690,7 @@ export default function BookGuide() {
                             <div className="max-h-72 overflow-y-auto space-y-3 rounded-lg bg-background/70 p-3">
                               {assistantMessages.map((message, index) => (
                                 <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
-                                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                     <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera UPSC Guide'}</p>
                                     {message.role === 'assistant' && !assistantLoading && (
                                       <Button
@@ -796,9 +796,9 @@ export default function BookGuide() {
 
       {/* Available Human Guides */}
       {selectedOption === 'human' && (<section id="available-guides" className="py-20 bg-muted/30 scroll-mt-24">
-          <div className="container mx-auto px-6 lg:px-8">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
-              <h2 className="font-haglos text-4xl font-bold mb-4 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
+              <h2 className="font-haglos text-2xl sm:text-3xl md:text-4xl font-bold mb-4 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
                 Available Expert Guides
               </h2>
               <p className="text-muted-foreground max-w-2xl mx-auto">
@@ -850,7 +850,7 @@ export default function BookGuide() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between pt-4 border-t">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t">
                       <div>
                         <span className="text-2xl font-bold text-emerald">{formatPrice(guide.price, guide.location)}</span>
                         <span className="text-sm text-muted-foreground">/hour</span>
@@ -869,7 +869,7 @@ export default function BookGuide() {
 
       {/* Booking Form for Human Guides */}
       {selectedOption === 'human' && (<section className="py-20">
-          <div className="container mx-auto px-6 lg:px-8 max-w-4xl">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
             <Card>
               <CardHeader>
                 <CardTitle className="text-2xl font-haglos text-center">Book Your Local Guide</CardTitle>
@@ -977,7 +977,7 @@ export default function BookGuide() {
         </section>)}
       {isAuthenticated && activeGuideBookings.length > 0 && (
         <section className="py-12 border-t bg-muted/20">
-          <div className="container mx-auto px-6 lg:px-8 max-w-4xl space-y-4">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl space-y-4">
             <h2 className="font-haglos text-2xl font-bold">Your Guide Reservations</h2>
             <p className="text-sm text-muted-foreground">Manage your active local guide bookings or cancel a reserved slot.</p>
             {activeGuideBookings.map((b) => (

@@ -8,10 +8,10 @@ export function EnhancedFooter() {
       <div className="absolute inset-0 bg-gradient-to-br from-beige via-background to-soft-white dark:from-background dark:via-background dark:to-background"/>
       
       {/* Decorative Elements */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-teal/5 to-coral/5 rounded-full blur-3xl"/>
-      <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-coral/5 to-teal/5 rounded-full blur-3xl"/>
+      <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-teal/5 to-coral/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-coral/5 to-teal/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
 
-      <div className="container mx-auto px-6 lg:px-8 relative">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         {/* Newsletter Section */}
         <div className="py-16 border-b border-border/30">
           <div className="max-w-3xl mx-auto text-center">

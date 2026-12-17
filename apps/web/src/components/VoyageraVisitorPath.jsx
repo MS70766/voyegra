@@ -155,10 +155,10 @@ export function VoyageraVisitorPath() {
       <div className="absolute inset-0 bg-gradient-to-b from-background via-background/98 to-background"/>
 
       {/* Decorative Elements */}
-      <div className="absolute top-20 right-20 w-80 h-80 bg-gradient-to-r from-sapphire/5 to-emerald/5 rounded-full blur-3xl"/>
-      <div className="absolute bottom-20 left-20 w-96 h-96 bg-gradient-to-r from-emerald/5 to-sapphire/5 rounded-full blur-3xl"/>
+      <div className="absolute top-20 right-20 w-80 h-80 bg-gradient-to-r from-sapphire/5 to-emerald/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute bottom-20 left-20 w-96 h-96 bg-gradient-to-r from-emerald/5 to-sapphire/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
 
-      <div className="container mx-auto px-6 lg:px-8 relative z-10">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Header */}
         <div className="text-center mb-20">
           <div className="relative z-10 inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
@@ -167,7 +167,7 @@ export function VoyageraVisitorPath() {
               Your Journey Pathway
             </span>
           </div>
-          <h2 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+          <h2 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
             VISITOR'S PATH
           </h2>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
@@ -202,7 +202,7 @@ export function VoyageraVisitorPath() {
           </svg>
 
           {/* Circular Items */}
-          <div className="relative h-[600px] md:h-[800px] flex items-center justify-center">
+          <div className="relative h-[380px] sm:h-[520px] md:h-[680px] lg:h-[760px] flex items-center justify-center">
             {pathItems.map((item, index) => {
             const Icon = item.icon;
             const angle = (index * 360) / pathItems.length;

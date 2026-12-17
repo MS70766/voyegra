@@ -85,7 +85,7 @@ export function EnhancedHeroSection() {
             </div>
 
             {/* Main Heading */}
-            <h1 className={`font-heading text-5xl md:text-7xl lg:text-8xl font-semibold mb-6 leading-tight transition-all duration-1000 ease-out delay-200 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+            <h1 className={`font-heading text-3xl sm:text-5xl md:text-7xl lg:text-8xl font-semibold mb-6 leading-tight transition-all duration-1000 ease-out delay-200 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
               {slides[currentSlide].title}
             </h1>
             

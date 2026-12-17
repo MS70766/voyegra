@@ -101,10 +101,10 @@ export function EnhancedVisitorInfoSection() {
       <div className="absolute inset-0 bg-gradient-to-br from-beige via-background to-soft-white"/>
       
       {/* Decorative Elements */}
-      <div className="absolute top-20 right-20 w-72 h-72 bg-teal/5 rounded-full blur-3xl"/>
-      <div className="absolute bottom-20 left-20 w-96 h-96 bg-coral/5 rounded-full blur-3xl"/>
+      <div className="absolute top-20 right-20 w-72 h-72 bg-teal/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute bottom-20 left-20 w-96 h-96 bg-coral/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
 
-      <div className="container mx-auto px-6 lg:px-8 relative">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         {/* Header */}
         <div className="text-center mb-20">
           <div className="inline-flex items-center gap-2 bg-blue/10 rounded-full px-4 py-2 mb-6">

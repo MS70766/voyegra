@@ -60,7 +60,7 @@ export function HeroSection() {
       <div className="relative z-10 h-full flex items-center justify-center">
         <div className="container mx-auto px-4 text-center text-white">
           <div className="max-w-4xl mx-auto">
-            <h1 className="text-5xl md:text-7xl font-bold mb-6 opacity-0 animate-[fadeInUp_1s_ease_0.5s_forwards]">
+            <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold mb-6 opacity-0 animate-[fadeInUp_1s_ease_0.5s_forwards]">
               {slides[currentSlide].title}
             </h1>
             <p className="text-xl md:text-2xl mb-8 opacity-0 animate-[fadeInUp_1s_ease_0.7s_forwards]">

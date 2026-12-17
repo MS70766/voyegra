@@ -78,7 +78,7 @@ export function VoyageraChatbot() {
         </Button>)}
 
       {/* Chat Window */}
-      {isOpen && (<Card className="fixed bottom-6 right-6 z-50 w-96 h-[500px] glass border border-sapphire/30 shadow-2xl">
+      {isOpen && (<Card className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-96 h-[min(500px,calc(100dvh-5.5rem))] glass border border-sapphire/30 shadow-2xl">
           <CardHeader className="flex flex-row items-center justify-between p-4 border-b border-sapphire/20">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-gradient-to-br from-sapphire to-emerald rounded-full flex items-center justify-center">

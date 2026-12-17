@@ -69,13 +69,13 @@ export default function Profile() {
     if (!isAuthenticated || !user)
         return null;
     return (<div className="min-h-screen bg-background py-24">
-      <div className="container mx-auto px-6 lg:px-8 space-y-10">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
         <div className="max-w-4xl mx-auto text-center">
           <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-6 border border-sapphire/30">
             <User className="h-5 w-5 text-sapphire"/>
             <span className="text-sm font-medium text-sapphire">Your Voyagera Account</span>
           </div>
-          <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-5 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+          <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-5 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
             PROFILE SETTINGS
           </h1>
           <p className="text-lg text-muted-foreground">Manage your account details and saved travel destinations.</p>

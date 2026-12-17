@@ -106,10 +106,10 @@ export function EnhancedUserReviewsSection() {
       <div className="absolute inset-0 bg-gradient-to-br from-background via-beige/30 to-background"/>
       
       {/* Decorative Elements */}
-      <div className="absolute top-40 left-10 w-80 h-80 bg-gradient-to-r from-blue/10 to-sky/10 rounded-full blur-3xl"/>
-      <div className="absolute bottom-40 right-10 w-96 h-96 bg-gradient-to-r from-sky/10 to-navy/10 rounded-full blur-3xl"/>
+      <div className="absolute top-40 left-10 w-80 h-80 bg-gradient-to-r from-blue/10 to-sky/10 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute bottom-40 right-10 w-96 h-96 bg-gradient-to-r from-sky/10 to-navy/10 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
 
-      <div className="container mx-auto px-6 lg:px-8 relative">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative">
         {/* Header */}
         <div className="text-center mb-20">
           <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue/10 to-sky/10 rounded-full px-4 py-2 mb-6">

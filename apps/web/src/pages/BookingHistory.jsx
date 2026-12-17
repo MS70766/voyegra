@@ -61,13 +61,13 @@ export default function BookingHistory() {
 
     return (
         <div className="min-h-screen bg-background pt-28 pb-16">
-            <div className="container mx-auto px-6 lg:px-8">
+            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="max-w-4xl mx-auto text-center mb-12">
                     <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-6 border border-emerald/30">
                         <Receipt className="h-5 w-5 text-emerald" />
                         <span className="text-sm font-medium text-emerald">Read-Only PostgreSQL Audit Ledger</span>
                     </div>
-                    <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-5 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+                    <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-5 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
                         BOOKING HISTORY
                     </h1>
                     <p className="text-lg text-muted-foreground">

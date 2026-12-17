@@ -176,7 +176,7 @@ export default function InteractiveMaps() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Map className="h-5 w-5 text-sapphire"/>
@@ -184,7 +184,7 @@ export default function InteractiveMaps() {
                 Explore with Advanced Mapping
               </span>
             </div>
-            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               INTERACTIVE MAPS
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -197,7 +197,7 @@ export default function InteractiveMaps() {
 
       {/* Map Layers Overview */}
       <section className="py-20 bg-muted/30">
-        <div className="container mx-auto px-6 lg:px-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto">
             <h2 className="font-haglos text-3xl font-bold mb-12 text-center">Interactive Map Features</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -215,7 +215,7 @@ export default function InteractiveMaps() {
 
       {/* Search Section */}
       <section className="py-12 bg-background border-b">
-        <div className="container mx-auto px-6 lg:px-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto space-y-4">
             <div className="relative">
               <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
@@ -238,7 +238,7 @@ export default function InteractiveMaps() {
 
       {/* Maps Grid */}
       <section className="py-20">
-        <div className="container mx-auto px-6 lg:px-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           {filteredMaps.length > 0 ? (<div className="grid md:grid-cols-2 gap-8">
               {filteredMaps.map(map => (<Card key={map.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col h-full">
                   <div className="relative bg-gradient-to-br from-sapphire/20 to-emerald/20 h-48 flex items-center justify-center group cursor-pointer" onClick={() => setActiveMapId(activeMapId === map.id ? null : map.id)}>
@@ -259,7 +259,7 @@ export default function InteractiveMaps() {
                     <div className="space-y-4">
                       <p className="text-sm text-muted-foreground">{map.description}</p>
 
-                      <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                         <div className="flex items-center gap-2 bg-muted/50 p-2 rounded">
                           <Eye className="h-4 w-4 text-muted-foreground"/>
                           <div>
@@ -323,7 +323,7 @@ export default function InteractiveMaps() {
 
       {/* Map Types */}
       <section className="py-20 bg-gradient-to-r from-sapphire/10 to-emerald/10">
-        <div className="container mx-auto px-6 lg:px-8">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="font-haglos text-3xl font-bold mb-12 text-center">Map Categories</h2>
           <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
             <Card className="hover:shadow-lg transition-shadow">
