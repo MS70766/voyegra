@@ -138,7 +138,7 @@ export function VoyageraVisitorPath() {
                     pathItems.forEach((_, index) => {
                         setTimeout(() => {
                             setVisibleItems((prev) => [...new Set([...prev, index + 1])]);
-                        }, index * 150);
+                        }, index * 55);
                     });
                 }
             });
@@ -228,7 +228,7 @@ export function VoyageraVisitorPath() {
                     <svg
                         className="absolute inset-0 w-full h-full z-0 pointer-events-none"
                         viewBox="0 0 800 800"
-                        style={{ filter: 'drop-shadow(0 0 10px rgba(59, 130, 246, 0.3))' }}
+                        
                     >
                         {pathItems.map((_, index) => {
                             const angle = (index * 360) / pathItems.length;
@@ -271,7 +271,7 @@ export function VoyageraVisitorPath() {
                             <Link
                                 key={item.id}
                                 to={item.href}
-                                className={`absolute cursor-pointer group transition-all duration-700 no-underline ${isVisible
+                                className={`absolute cursor-pointer group transition-all duration-300 no-underline ${isVisible
                                     ? 'opacity-100 scale-100 pointer-events-auto'
                                     : 'opacity-0 scale-50 pointer-events-none'}`}
                                 style={{
@@ -281,7 +281,7 @@ export function VoyageraVisitorPath() {
                                     left: '50%',
                                     top: '50%',
                                     transform: `translate(-50%, -50%) rotate(${angle}deg) translateY(${-radius}px) rotate(${-angle}deg) ${hoveredItem === item.id ? 'scale(1.1)' : 'scale(1)'}`,
-                                    transitionDelay: isVisible ? `${index * 150}ms` : '0ms'
+                                    transitionDelay: '0ms'
                                 }}
                                 onMouseEnter={(e) => handleMouseEnter(e, item.id)}
                                 onMouseLeave={handleMouseLeave}
