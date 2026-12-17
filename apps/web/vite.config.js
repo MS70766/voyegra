@@ -23,19 +23,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: "dist/spa",
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("leaflet")) return "map";
-            if (id.includes("lucide-react")) return "icons";
-            if (id.includes("@radix-ui")) return "ui";
-            if (/[/\\](react|react-dom|react-router|react-router-dom)[/\\]/.test(id)) return "react-vendor";
-          }
-        }
-      }
-    }
+    outDir: "dist/spa"
   },
   plugins: [react()],
   resolve: {
