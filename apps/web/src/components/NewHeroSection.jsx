@@ -17,7 +17,7 @@ export function NewHeroSection() {
           <div className={`transition-all duration-1000 ease-out ${isLoaded
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-8'}`}>
-            <h1 className="font-playfair text-3xl sm:text-5xl md:text-7xl lg:text-8xl font-normal italic leading-tight mb-8">
+            <h1 className="font-playfair text-4xl sm:text-6xl md:text-8xl lg:text-9xl font-normal italic leading-tight mb-8">
               Dewata{' '}
               <span className="block">
                 Bali Island
