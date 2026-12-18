@@ -120,7 +120,7 @@ function mapMongoHotel(h, idx) {
 
 function readSessionCache(key) {
     try {
-        const raw = sessionStorage.getItem(key);
+        const raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : null;
     } catch {
         return null;
@@ -129,8 +129,14 @@ function readSessionCache(key) {
 
 function writeSessionCache(key, value) {
     try {
-        sessionStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify(value));
     } catch {}
+}
+
+function getFallbackHotels(query) {
+    if (!query) return hotels;
+    const q = query.toLowerCase();
+    return hotels.filter((h) => h.location.toLowerCase().includes(q));
 }
 
 export default function Accommodation() {
@@ -138,10 +144,13 @@ export default function Accommodation() {
     const destinationQuery = searchParams.get('destination')?.trim() ?? '';
     const cacheKey = `voyegra_hotels_cache_${destinationQuery.toLowerCase() || 'all'}`;
     const initialCached = readSessionCache(cacheKey);
+    const initialFallback = getFallbackHotels(destinationQuery);
+    const initialHotels = Array.isArray(initialCached) && initialCached.length > 0 ? initialCached : initialFallback;
     const [destinationInput, setDestinationInput] = useState(destinationQuery);
-    const [liveHotels, setLiveHotels] = useState(Array.isArray(initialCached) ? initialCached : []);
+    const [liveHotels, setLiveHotels] = useState(initialHotels);
     const [dbHotelCities, setDbHotelCities] = useState(() => readSessionCache('voyegra_hotel_cities') || []);
-    const [isLoadingHotels, setIsLoadingHotels] = useState(!Array.isArray(initialCached) || initialCached.length === 0);
+    const [isLoadingHotels, setIsLoadingHotels] = useState(initialHotels.length === 0);
+    const [isRefreshingHotels, setIsRefreshingHotels] = useState(false);
     const [selectedHotel, setSelectedHotel] = useState(0);
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const [bookingStep, setBookingStep] = useState('browse');
@@ -168,12 +177,22 @@ export default function Accommodation() {
     useEffect(() => {
         let active = true;
         const cachedForQuery = readSessionCache(cacheKey);
-        if (Array.isArray(cachedForQuery) && cachedForQuery.length > 0) {
+        const hasCached = Array.isArray(cachedForQuery) && cachedForQuery.length > 0;
+        const fallbackForQuery = getFallbackHotels(destinationQuery);
+        if (hasCached) {
             setLiveHotels(cachedForQuery);
+            setSelectedHotel((prev) => (prev < cachedForQuery.length ? prev : 0));
             setIsLoadingHotels(false);
+            setIsRefreshingHotels(true);
+        } else if (fallbackForQuery.length > 0) {
+            setLiveHotels(fallbackForQuery);
+            setSelectedHotel((prev) => (prev < fallbackForQuery.length ? prev : 0));
+            setIsLoadingHotels(false);
+            setIsRefreshingHotels(true);
         } else {
             setLiveHotels([]);
             setIsLoadingHotels(true);
+            setIsRefreshingHotels(false);
         }
 
         const params = new URLSearchParams({ limit: '50' });
@@ -187,13 +206,19 @@ export default function Accommodation() {
                 const mapped = Array.isArray(res.hotels) ? res.hotels.map(mapMongoHotel) : [];
                 if (mapped.length > 0) {
                     setLiveHotels(mapped);
+                    if (!hasCached) {
+                        setSelectedHotel(0);
+                        setCurrentImageIndex(0);
+                    } else {
+                        setSelectedHotel((prev) => (prev < mapped.length ? prev : 0));
+                    }
                     writeSessionCache(cacheKey, mapped);
                 } else {
-                    const fallbackFiltered = destinationQuery
-                        ? hotels.filter((h) => h.location.toLowerCase().includes(destinationQuery.toLowerCase()))
-                        : hotels;
-                    setLiveHotels(fallbackFiltered);
+                    setLiveHotels(fallbackForQuery);
+                    setSelectedHotel(0);
+                    setCurrentImageIndex(0);
                 }
+                setIsRefreshingHotels(false);
             })
             .catch(() => {
                 if (!active) return;
@@ -205,7 +230,7 @@ export default function Accommodation() {
                 }
             })
             .finally(() => {
-                if (active) setIsLoadingHotels(false);
+                if (active) { setIsLoadingHotels(false); setIsRefreshingHotels(false); }
             });
         return () => { active = false; };
     }, [destinationQuery, cacheKey]);
@@ -515,38 +540,29 @@ export default function Accommodation() {
         </Card>
 
         {isLoadingHotels ? (
-          <div className="grid lg:grid-cols-3 gap-8 animate-pulse">
-            <div className="lg:col-span-1 space-y-4">
-              {[1, 2, 3, 4].map((n) => (
-                <Card key={n} className="border-0 glass">
-                  <CardContent className="p-6 flex items-center gap-4">
-                    <div className="w-20 h-20 rounded-xl bg-muted/60" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 w-3/4 rounded bg-muted/60" />
-                      <div className="h-3 w-1/2 rounded bg-muted/50" />
-                      <div className="h-3 w-2/3 rounded bg-muted/40" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="lg:col-span-2">
-              <Card className="border-0 glass">
-                <CardContent className="p-8 space-y-6">
-                  <div className="h-80 w-full rounded-xl bg-muted/50" />
-                  <div className="h-6 w-1/2 rounded bg-muted/60" />
-                  <div className="h-4 w-full rounded bg-muted/40" />
-                </CardContent>
-              </Card>
-            </div>
-          </div>
+          <Card className="glass border border-sapphire/20">
+            <CardContent className="py-16 flex flex-col items-center justify-center gap-3 text-center">
+              <div className="h-8 w-8 rounded-full border-2 border-sapphire/30 border-t-emerald animate-spin" />
+              <p className="text-sm text-muted-foreground">
+                Loading stays{destinationQuery ? ` in ${destinationQuery}` : ''}...
+              </p>
+            </CardContent>
+          </Card>
         ) : (
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Hotel List */}
           <div className="lg:col-span-1 space-y-4">
-            <h2 className="font-haglos text-2xl font-bold text-foreground mb-6">
-              TOP RATED HOTELS
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+              <h2 className="font-haglos text-2xl font-bold text-foreground">
+                TOP RATED HOTELS
+              </h2>
+              {isRefreshingHotels && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="h-2.5 w-2.5 rounded-full border border-sapphire/40 border-t-emerald animate-spin" />
+                  Updating…
+                </span>
+              )}
+            </div>
             {visibleHotels.map((hotel, index) => (<Card key={hotel.id} className={`cursor-pointer transition-all duration-300 border-0 ${selectedHotel === index
                 ? 'bg-gradient-to-r from-sapphire/20 to-emerald/20 border-2 border-sapphire/40'
                 : 'glass hover:bg-sapphire/5'}`} onClick={() => setSelectedHotel(index)}>
