@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle, Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle, Mic, MicOff } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -106,43 +106,6 @@ export default function BookGuide() {
     const [assistantLoading, setAssistantLoading] = useState(false);
     const [isListening, setIsListening] = useState(false);
     const [formatStyle, setFormatStyle] = useState('points');
-    const [speakingIdx, setSpeakingIdx] = useState(null);
-
-    const stopSpeech = () => {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-        }
-        setSpeakingIdx(null);
-    };
-
-    const toggleSpeakMessage = (text, idx) => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-            setAssistantError('Audio speech synthesis is not supported in this browser.');
-            return;
-        }
-        if (speakingIdx === idx) {
-            stopSpeech();
-            return;
-        }
-        try {
-            window.speechSynthesis.cancel();
-            const clean = String(text || '')
-                .replace(/[*#•]/g, '')
-                .replace(/^\s*-\s*/gm, '')
-                .replace(/\s+/g, ' ')
-                .trim();
-            if (!clean) return;
-            const utter = new SpeechSynthesisUtterance(clean);
-            utter.lang = 'en-IN';
-            utter.rate = 0.98;
-            utter.onend = () => setSpeakingIdx(null);
-            utter.onerror = () => setSpeakingIdx(null);
-            setSpeakingIdx(idx);
-            window.speechSynthesis.speak(utter);
-        } catch {
-            setSpeakingIdx(null);
-        }
-    };
 
     const toggleVoiceInput = () => {
         if (typeof window === 'undefined') return;
@@ -215,7 +178,6 @@ export default function BookGuide() {
             setAssistantError('Add a destination so your assistant can tailor its suggestions.');
             return;
         }
-        stopSpeech();
         setAssistantError('');
         setAssistantActive(true);
         setAssistantLoading(true);
@@ -243,7 +205,6 @@ export default function BookGuide() {
         const question = assistantInput.trim();
         if (!question || assistantLoading)
             return;
-        stopSpeech();
         const dest = formData.destination.trim();
         setAssistantMessages(prev => [...prev, { role: 'traveler', text: question }]);
         setAssistantInput('');
@@ -692,21 +653,6 @@ export default function BookGuide() {
                                 <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                     <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera UPSC Guide'}</p>
-                                    {message.role === 'assistant' && !assistantLoading && (
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        className="h-6 px-2 text-[11px] border-sapphire/40"
-                                        onClick={() => toggleSpeakMessage(message.text, index)}
-                                      >
-                                        {speakingIdx === index ? (
-                                          <><VolumeX className="h-3 w-3 mr-1 text-destructive"/> Stop Audio</>
-                                        ) : (
-                                          <><Volume2 className="h-3 w-3 mr-1 text-sapphire"/> Listen</>
-                                        )}
-                                      </Button>
-                                    )}
                                   </div>
                                   <div className="whitespace-pre-line leading-relaxed">{message.text}</div>
                                 </div>
@@ -729,7 +675,7 @@ export default function BookGuide() {
                                 {assistantLoading ? '...' : 'Send'}
                               </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only. Click Listen on any response to hear the written guide aloud.</p>
+                            <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only.</p>
                           </div>)}
                       </div>
                     </div>)}
