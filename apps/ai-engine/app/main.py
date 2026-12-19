@@ -1,3 +1,5 @@
+import asyncio
+import hashlib
 import json
 import math
 import os
@@ -13,7 +15,12 @@ from typing import Any, Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+
+try:
+    import edge_tts
+except ImportError:
+    edge_tts = None
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
@@ -1012,6 +1019,173 @@ def recommend_from_quiz(payload: QuizAnswersRequest):
         })
 
     return with_timestamp({"recommendations": fallback_recs, "source": "quiz-matched"})
+
+
+ALLOWED_TTS_VOICES = {
+    "en-IN-NeerjaExpressiveNeural",
+    "en-IN-NeerjaNeural",
+}
+_tts_audio_cache: dict[str, bytes] = {}
+_TTS_CACHE_LIMIT = 24
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=6000)
+    city: Optional[str] = Field(default="", max_length=120)
+    voice: Optional[str] = Field(default="en-IN-NeerjaExpressiveNeural", max_length=120)
+    storyMode: bool = Field(default=True)
+
+
+def clean_text_for_speech(raw: str, max_chars: int = 1200) -> str:
+    text = str(raw or "")
+    text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[*`#_~]+", "", text)
+    text = re.sub(r"^\s*[-•–—]+\s*", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\s*\d+[.)]\s+", "", text, flags=re.MULTILINE)
+    text = re.sub(r"\s*[|•]\s*", ", ", text)
+    text = re.sub(r"\s*\n+\s*", ". ", text)
+    text = re.sub(r"\s{2,}", " ", text).strip()
+    text = re.sub(r"\bsq\.\s*km\b", "square kilometers", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bkm\b", "kilometers", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(\d+(?:st|nd|rd|th))\s+c\.(?=\s|$|[.,])", r"\1 century", text, flags=re.IGNORECASE)
+    text = re.sub(r"\be\.g\.(?=\s|,|$)", "for example", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bi\.e\.(?=\s|,|$)", "that is", text, flags=re.IGNORECASE)
+    text = re.sub(r"\betc\.(?=\s|$|[.,])", "and so on", text, flags=re.IGNORECASE)
+    text = re.sub(r"\bapprox\.\s*", "about ", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(\d+)\s*[-–]\s*(\d+)\b", r"\1 to \2", text)
+    text = re.sub(r"\.\s+\.", ".", text)
+    text = re.sub(r"\.{4,}", "...", text)
+    text = re.sub(r",\s*\.", ".", text)
+    text = re.sub(r"\s+([.,!?])", r"\1", text).strip()
+    if len(text) > max_chars:
+        cut = text[:max_chars]
+        boundary = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        text = (cut[: boundary + 1] if boundary > max_chars * 0.5 else cut.rsplit(" ", 1)[0]).strip()
+    return text
+
+
+def build_storyteller_narration(raw_text: str, city: str) -> str:
+    lowered = raw_text.casefold()
+    if (
+        "no matching record was found" in lowered
+        or lowered.startswith("ai engine notice:")
+        or lowered.startswith("no verified upsc")
+    ):
+        return clean_text_for_speech(raw_text, max_chars=450)
+
+    place_hint = f" about {city.strip()}" if city and city.strip() else ""
+    prompt = (
+        f"You are a warm, calm, friendly Indian heritage storyteller standing beside a traveler{place_hint}, "
+        "similar in warmth to a thoughtful Google Maps guide telling a live story.\n"
+        "Rewrite ONLY the verified facts from the source notes below into a natural spoken narration of 85 to 125 words.\n"
+        "Rules:\n"
+        "- Do NOT invent, assume, or add any fact, date, name, or number not present in the source notes.\n"
+        "- Write like a person speaking aloud: short flowing sentences, natural transitions (like 'Picture this...', "
+        "'Here is a detail people often walk past...', 'Slow down for a second and notice...'), commas and occasional "
+        "ellipses (...) for gentle breathing pauses.\n"
+        "- NO bullet points, NO headings, NO markdown symbols, NO asterisks, NO URLs, and NO mention of archives, databases, or prompts.\n"
+        "- Expand abbreviations into natural spoken words (say 'century' instead of 'c.', 'kilometers' instead of 'km').\n"
+        "- Finish on one warm, vivid closing sentence that lingers naturally.\n\n"
+        f"SOURCE NOTES:\n{raw_text[:4500]}"
+    )
+    try:
+        rewritten = generate_gemini_text(prompt, False)
+    except Exception:
+        rewritten = None
+
+    if rewritten and len(rewritten.strip()) >= 25:
+        return clean_text_for_speech(rewritten, max_chars=1500)
+    return clean_text_for_speech(raw_text, max_chars=1100)
+
+
+async def _synthesize_edge_tts_mp3(script: str, requested_voice: str) -> tuple[bytes, str]:
+    candidates = [requested_voice]
+    if requested_voice != "en-IN-NeerjaNeural":
+        candidates.append("en-IN-NeerjaNeural")
+
+    last_error: Optional[Exception] = None
+    for voice_name in candidates:
+        try:
+            communicate = edge_tts.Communicate(
+                script,
+                voice=voice_name,
+                rate="-6%",
+                pitch="+0Hz",
+            )
+            audio = bytearray()
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    audio.extend(chunk["data"])
+            if audio:
+                return bytes(audio), voice_name
+        except Exception as exc:
+            last_error = exc
+    raise RuntimeError(f"Neural voice synthesis failed: {last_error or 'empty audio stream'}")
+
+
+@app.post("/speak")
+async def speak(req: SpeakRequest):
+    if edge_tts is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Neural voice engine (edge-tts) is not installed on the server yet.",
+        )
+
+    raw_text = req.text.strip()
+    if not raw_text:
+        raise HTTPException(status_code=400, detail="Text is required for voice narration.")
+
+    city = (req.city or "").strip()
+    selected_voice = req.voice if req.voice in ALLOWED_TTS_VOICES else "en-IN-NeerjaExpressiveNeural"
+    cache_key = hashlib.sha256(
+        f"{selected_voice}|{city.casefold()}|{req.storyMode}|{raw_text}".encode("utf-8")
+    ).hexdigest()
+
+    cached_audio = _tts_audio_cache.get(cache_key)
+    if cached_audio:
+        return Response(
+            content=cached_audio,
+            media_type="audio/mpeg",
+            headers={"X-Voice-Cache": "hit", "Cache-Control": "private, max-age=3600"},
+        )
+
+    if req.storyMode:
+        try:
+            script = await asyncio.wait_for(
+                asyncio.to_thread(build_storyteller_narration, raw_text, city),
+                timeout=15.0,
+            )
+        except Exception:
+            script = clean_text_for_speech(raw_text, max_chars=1100)
+    else:
+        script = clean_text_for_speech(raw_text, max_chars=1100)
+
+    if not script:
+        raise HTTPException(status_code=400, detail="No speakable text found in message.")
+
+    try:
+        audio_bytes, used_voice = await asyncio.wait_for(
+            _synthesize_edge_tts_mp3(script, selected_voice),
+            timeout=20.0,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Voice narration temporarily unavailable: {exc}")
+
+    if len(_tts_audio_cache) >= _TTS_CACHE_LIMIT:
+        oldest_key = next(iter(_tts_audio_cache))
+        _tts_audio_cache.pop(oldest_key, None)
+    _tts_audio_cache[cache_key] = audio_bytes
+
+    return Response(
+        content=audio_bytes,
+        media_type="audio/mpeg",
+        headers={
+            "X-Voice-Used": used_voice,
+            "X-Voice-Cache": "miss",
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 if __name__ == "__main__":
     import uvicorn

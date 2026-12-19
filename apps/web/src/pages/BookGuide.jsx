@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle, Mic, MicOff } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Bot, Users, MapPin, Star, ChevronRight, Shield, Award, Globe, ArrowLeft, CheckCircle, Mic, MicOff, Volume2, VolumeX, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -107,6 +107,116 @@ export default function BookGuide() {
     const [isListening, setIsListening] = useState(false);
     const [formatStyle, setFormatStyle] = useState('points');
 
+    const [speakingIdx, setSpeakingIdx] = useState(null);
+    const [loadingAudioIdx, setLoadingAudioIdx] = useState(null);
+    const [voiceStyle, setVoiceStyle] = useState('en-IN-NeerjaExpressiveNeural');
+    const audioRef = useRef(null);
+    const audioUrlRef = useRef('');
+    const audioAbortRef = useRef(null);
+    const storyAudioCacheRef = useRef(new Map());
+
+    const stopSpeech = () => {
+        if (audioAbortRef.current) {
+            audioAbortRef.current.abort();
+            audioAbortRef.current = null;
+        }
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.src = '';
+            audioRef.current = null;
+        }
+        if (audioUrlRef.current) {
+            URL.revokeObjectURL(audioUrlRef.current);
+            audioUrlRef.current = '';
+        }
+        setSpeakingIdx(null);
+        setLoadingAudioIdx(null);
+    };
+
+    useEffect(() => {
+        return () => stopSpeech();
+    }, []);
+
+    const playAudioBlob = async (blob, idx) => {
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = new Audio(url);
+        audioRef.current = audio;
+        audio.onended = () => stopSpeech();
+        audio.onerror = () => {
+            stopSpeech();
+            setAssistantError('Unable to play voice narration. Please tap Tell Story again.');
+        };
+        setLoadingAudioIdx(null);
+        setSpeakingIdx(idx);
+        await audio.play();
+    };
+
+    const toggleSpeakMessage = async (text, idx) => {
+        if (speakingIdx === idx || loadingAudioIdx === idx) {
+            stopSpeech();
+            return;
+        }
+        stopSpeech();
+        setAssistantError('');
+
+        const cleanInput = String(text || '').trim();
+        if (!cleanInput) return;
+
+        const cacheKey = `${voiceStyle}::${cleanInput}`;
+        const cachedBlob = storyAudioCacheRef.current.get(cacheKey);
+        if (cachedBlob) {
+            try {
+                await playAudioBlob(cachedBlob, idx);
+            } catch {
+                stopSpeech();
+                setAssistantError('Tap Tell Story once more to start playback.');
+            }
+            return;
+        }
+
+        const aiBase = (import.meta.env.VITE_AI_BASE || '/ai').trim();
+        const controller = new AbortController();
+        audioAbortRef.current = controller;
+        setLoadingAudioIdx(idx);
+
+        try {
+            const response = await fetch(`${aiBase}/speak`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
+                body: JSON.stringify({
+                    text: cleanInput,
+                    city: formData.destination.trim(),
+                    voice: voiceStyle,
+                    storyMode: true
+                })
+            });
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(errData?.detail || errData?.error || `Voice service failed (${response.status})`);
+            }
+            const blob = await response.blob();
+            if (audioAbortRef.current !== controller) return;
+            audioAbortRef.current = null;
+            if (storyAudioCacheRef.current.size >= 10) {
+                const oldest = storyAudioCacheRef.current.keys().next().value;
+                storyAudioCacheRef.current.delete(oldest);
+            }
+            storyAudioCacheRef.current.set(cacheKey, blob);
+            try {
+                await playAudioBlob(blob, idx);
+            } catch {
+                stopSpeech();
+                setAssistantError('Story audio is ready — tap Tell Story again to play it.');
+            }
+        } catch (err) {
+            if (err?.name === 'AbortError') return;
+            stopSpeech();
+            setAssistantError(err?.message || 'Unable to generate voice narration right now.');
+        }
+    };
+
     const toggleVoiceInput = () => {
         if (typeof window === 'undefined') return;
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -205,6 +315,7 @@ export default function BookGuide() {
         const question = assistantInput.trim();
         if (!question || assistantLoading)
             return;
+        stopSpeech();
         const dest = formData.destination.trim();
         setAssistantMessages(prev => [...prev, { role: 'traveler', text: question }]);
         setAssistantInput('');
@@ -653,6 +764,23 @@ export default function BookGuide() {
                                 <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                     <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera UPSC Guide'}</p>
+                                    {message.role === 'assistant' && !assistantLoading && (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-6 px-2 text-[11px] border-sapphire/40"
+                                        onClick={() => toggleSpeakMessage(message.text, index)}
+                                      >
+                                        {loadingAudioIdx === index ? (
+                                          <><Loader2 className="h-3 w-3 mr-1 animate-spin text-sapphire"/> Preparing…</>
+                                        ) : speakingIdx === index ? (
+                                          <><VolumeX className="h-3 w-3 mr-1 text-destructive"/> Stop Story</>
+                                        ) : (
+                                          <><Volume2 className="h-3 w-3 mr-1 text-emerald"/> Tell Story</>
+                                        )}
+                                      </Button>
+                                    )}
                                   </div>
                                   <div className="whitespace-pre-line leading-relaxed">{message.text}</div>
                                 </div>
@@ -675,7 +803,29 @@ export default function BookGuide() {
                                 {assistantLoading ? '...' : 'Send'}
                               </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only.</p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only. Tap Tell Story for a live neural narration.</p>
+                                <div className="flex items-center gap-1.5">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={voiceStyle === 'en-IN-NeerjaExpressiveNeural' ? 'default' : 'outline'}
+                                    className="h-6 px-2 text-[11px]"
+                                    onClick={() => { stopSpeech(); setVoiceStyle('en-IN-NeerjaExpressiveNeural'); }}
+                                  >
+                                    Warm Story
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={voiceStyle === 'en-IN-NeerjaNeural' ? 'default' : 'outline'}
+                                    className="h-6 px-2 text-[11px]"
+                                    onClick={() => { stopSpeech(); setVoiceStyle('en-IN-NeerjaNeural'); }}
+                                  >
+                                    Calm Maps
+                                  </Button>
+                                </div>
+                              </div>
                           </div>)}
                       </div>
                     </div>)}
