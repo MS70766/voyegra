@@ -273,7 +273,7 @@ export default function BookGuide() {
     const fetchUpscGuide = async (dest, customQuestion, requestedStyle) => {
         const styleToUse = requestedStyle || formatStyle;
         const promptQuestion = customQuestion ||
-            `Provide verified UPSC heritage archive details for ${dest}${formData.interests.trim() ? ` focusing on ${formData.interests.trim()}` : ''}`;
+            `Provide verified UPSC heritage archive details for ${dest}`;
         return aiApi.post('/ask', {
             question: promptQuestion,
             city: dest,
@@ -685,30 +685,6 @@ export default function BookGuide() {
                           <Label htmlFor="destination">Destination</Label>
                           <Input id="destination" placeholder="e.g. Agra, Jaipur, Udaipur, Mumbai..." value={formData.destination} onChange={(e) => handleInputChange('destination', e.target.value)} onClick={(e) => e.stopPropagation()}/>
 <div className="flex flex-wrap gap-1.5 pt-2" onClick={(e) => e.stopPropagation()}>{(upscCities.length > 0 ? upscCities.slice(0, 6) : ["Agra", "Ahmedabad", "Delhi", "Thanjavur"]).map((c) => (<Button key={c} type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { handleInputChange("destination", c); if (assistantActive) activateAssistant(formatStyle, c); }}>{c}</Button>))}</div>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div>
-                            <Label htmlFor="date">Travel Date</Label>
-                            <Input id="date" type="date" value={formData.date} onChange={(e) => handleInputChange('date', e.target.value)}/>
-                          </div>
-                          <div>
-                            <Label htmlFor="duration">Duration</Label>
-                            <Select onValueChange={(value) => handleInputChange('duration', value)}>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select"/>
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="1-day">1 Day</SelectItem>
-                                <SelectItem value="2-3-days">2-3 Days</SelectItem>
-                                <SelectItem value="1-week">1 Week</SelectItem>
-                                <SelectItem value="2-weeks">2+ Weeks</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        </div>
-                        <div>
-                          <Label htmlFor="interests">Your Interests</Label>
-                          <Textarea id="interests" placeholder="What interests you most? (culture, food, adventure, etc.)" value={formData.interests} onChange={(e) => handleInputChange('interests', e.target.value)}/>
                         </div>
                         <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sapphire/20 bg-background/60 px-3 py-2">
