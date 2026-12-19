@@ -741,6 +741,49 @@ export default function BookGuide() {
                             </div>
                           </div>
 
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald/30 bg-background/60 px-3 py-2">
+                            <span className="text-xs font-medium text-muted-foreground">Storyteller Voice:</span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={voiceStyle === 'en-IN-NeerjaExpressiveNeural' ? 'default' : 'outline'}
+                                className="h-7 text-xs"
+                                onClick={() => { stopSpeech(); setVoiceStyle('en-IN-NeerjaExpressiveNeural'); }}
+                              >
+                                Warm Story
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={voiceStyle === 'en-IN-NeerjaNeural' ? 'default' : 'outline'}
+                                className="h-7 text-xs"
+                                onClick={() => { stopSpeech(); setVoiceStyle('en-IN-NeerjaNeural'); }}
+                              >
+                                Calm Maps
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs border-emerald/40"
+                                onClick={() =>
+                                  toggleSpeakMessage(
+                                    'Picture this... standing outside a timeless monument just before sunrise. The air is cool, the stone slowly catches the first light, and every carving has a story waiting to be heard.',
+                                    'voice-preview'
+                                  )
+                                }
+                              >
+                                {loadingAudioIdx === 'voice-preview' ? (
+                                  <><Loader2 className="h-3 w-3 mr-1 animate-spin text-sapphire" /> Loading...</>
+                                ) : speakingIdx === 'voice-preview' ? (
+                                  <><VolumeX className="h-3 w-3 mr-1 text-destructive" /> Stop Preview</>
+                                ) : (
+                                  <><Volume2 className="h-3 w-3 mr-1 text-emerald" /> Preview Voice</>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
                           <Button type="button" className="w-full bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={() => activateAssistant(formatStyle)}>
                             {assistantActive ? 'Refresh UPSC Guide' : 'Activate AI Assistant'}
                           </Button>
