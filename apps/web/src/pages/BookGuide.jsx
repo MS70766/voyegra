@@ -293,13 +293,13 @@ export default function BookGuide() {
         setAssistantLoading(true);
         setAssistantMessages([{
             role: 'assistant',
-            text: `Retrieving verified UPSC heritage records for ${dest}...`
+            text: `Retrieving heritage details for ${dest}...`
         }]);
         try {
             const res = await fetchUpscGuide(dest, '', overrideStyle);
             setAssistantMessages([{
                 role: 'assistant',
-                text: res.answer || `No verified UPSC archive entry found for ${dest}.`
+                text: res.answer || `No heritage entry found for ${dest}.`
             }]);
         } catch (err) {
             setAssistantMessages([{
@@ -323,7 +323,7 @@ export default function BookGuide() {
         try {
             const scopedQuestion = dest && !question.toLowerCase().includes(dest.toLowerCase()) ? `${question} (${dest})` : question;
             const res = await fetchUpscGuide(dest, scopedQuestion, formatStyle);
-            const replyText = res.answer || 'No verified UPSC archive entry found.';
+            const replyText = res.answer || 'No heritage entry found.';
             setAssistantMessages(prev => [...prev, { role: 'assistant', text: replyText }]);
         } catch (err) {
             setAssistantMessages(prev => [...prev, { role: 'assistant', text: `AI Engine notice: ${err?.message || 'Unable to reach AI Engine.'}` }]);
@@ -761,7 +761,7 @@ export default function BookGuide() {
                             </div>
                           </div>
                           <Button type="button" className="w-full bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90" onClick={() => activateAssistant(formatStyle)}>
-                            {assistantActive ? 'Refresh UPSC Guide' : 'Activate AI Assistant'}
+                            {assistantActive ? 'Refresh Heritage Guide' : 'Activate AI Assistant'}
                           </Button>
                         </div>
                         {assistantError && <p role="alert" className="text-sm text-destructive">{assistantError}</p>}
@@ -771,9 +771,9 @@ export default function BookGuide() {
                               <div className="flex items-center gap-2">
                                 <Bot className="h-5 w-5 text-sapphire"/>
                                 <div>
-                                  <p className="font-semibold text-sm">Verified UPSC Heritage Guide — {formData.destination}</p>
+                                  <p className="font-semibold text-sm">Voyagera Heritage Guide — {formData.destination}</p>
                                   <p className="text-xs text-muted-foreground">
-                                    {formatStyle === 'storyline' ? 'Storyline Pattern' : 'Point-wise Pattern'} · Strictly grounded in UPSC archive
+                                    {formatStyle === 'storyline' ? 'Storyline Pattern' : 'Point-wise Pattern'} · Verified heritage records
                                   </p>
                                 </div>
                               </div>
@@ -782,7 +782,7 @@ export default function BookGuide() {
                               {assistantMessages.map((message, index) => (
                                 <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                                    <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera UPSC Guide'}</p>
+                                    <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera Heritage Guide'}</p>
                                     {message.role === 'assistant' && !assistantLoading && (
                                       <Button
                                         type="button"
@@ -816,14 +816,14 @@ export default function BookGuide() {
                                   }
                                 }}
                                 placeholder={`Ask about ${formData.destination} history, dynasty, or architecture...`}
-                                aria-label="Ask the UPSC heritage assistant"
+                                aria-label="Ask the heritage assistant"
                               />
                               <Button type="button" onClick={sendAssistantMessage} disabled={!assistantInput.trim() || assistantLoading} aria-label="Send message">
                                 {assistantLoading ? '...' : 'Send'}
                               </Button>
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-xs text-muted-foreground">Strictly uses verified UPSC heritage records only. Tap Tell Story for a live neural narration.</p>
+                                <p className="text-xs text-muted-foreground">Uses verified heritage records only. Tap Tell Story for a live neural narration.</p>
                                 <div className="flex items-center gap-1.5">
                                   <Button
                                     type="button"
