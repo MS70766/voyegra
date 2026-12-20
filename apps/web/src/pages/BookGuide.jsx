@@ -273,7 +273,7 @@ export default function BookGuide() {
     const fetchUpscGuide = async (dest, customQuestion, requestedStyle) => {
         const styleToUse = requestedStyle || formatStyle;
         const promptQuestion = customQuestion ||
-            `Provide verified UPSC heritage archive details for ${dest}`;
+            `Provide verified heritage archive details for ${dest}`;
         return aiApi.post('/ask', {
             question: promptQuestion,
             city: dest,
