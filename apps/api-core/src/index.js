@@ -25,9 +25,20 @@ app.use('/api/webhooks', express.raw({ type: 'application/json' }), webhookRoute
 
 // 2. Security & CORS
 app.use(helmet());
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      if (allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true
   })
 );
@@ -40,7 +51,13 @@ app.use(cookieParser());
 const authLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 15,
-  message: withTimestamp({ error: 'Too many authentication attempts. Please try again in a minute.' })
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.status(429).json(
+      withTimestamp({ error: 'Too many authentication attempts. Please try again in a minute.' })
+    );
+  }
 });
 app.get(['/', '/api'], (_req, res) => {
   res.json(
@@ -56,13 +73,15 @@ app.get(['/', '/api'], (_req, res) => {
 app.use('/api/auth', authLimiter);
 
 // 5. Health Check & Application Routes
-app.get('/api/health', async (_req, res, next) => {
+app.get('/api/health', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     await connectMongo();
-    res.set('Cache-Control', 'no-store');
     res.json(withTimestamp({ status: 'ok', service: 'voyegra-api-core' }));
-  } catch (err) {
-    next(err);
+  } catch {
+    res.status(503).json(
+      withTimestamp({ status: 'degraded', service: 'voyegra-api-core', error: 'Database unavailable.' })
+    );
   }
 });
 

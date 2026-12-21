@@ -545,7 +545,7 @@ def ask_heritage_rag(payload: AskRequest):
 
         if not sources:
             no_match_text = (
-                f"No matching record was found in the verified UPSC heritage archive for '{city or question}'.\n\n"
+                f"No matching record was found in the verified heritage archive for '{city or question}'.\n\n"
                 "Available destinations in the UPSC archive:\n"
                 + "\n".join([f"- {p}" for p in available_places[:12]])
             )
@@ -1215,4 +1215,4 @@ if __name__ == "__main__":
         if probe.connect_ex(("127.0.0.1", port)) == 0:
             raise RuntimeError(f"Port {port} is already in use by another running instance.")
 
-    uvicorn.run("app.main:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=port, reload=os.getenv("UVICORN_RELOAD", "false").lower() == "true")

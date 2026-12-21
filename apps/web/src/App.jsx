@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { AuthProvider } from "./contexts/AuthContext";
 import { VoyageraNavbar } from "./components/VoyageraNavbar";
@@ -37,6 +38,11 @@ const TravelInsurance = lazy(() => import("./pages/TravelInsurance"));
 const SafetyGuidelines = lazy(() => import("./pages/SafetyGuidelines"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
+function RouteErrorBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 function ScrollToTopWrapper() {
   useScrollToTop();
   return null;
@@ -52,6 +58,7 @@ function PageLoader() {
 
 function App() {
   return (
+    <ErrorBoundary>
     <ThemeProvider defaultTheme="dark" storageKey="voyagera-theme">
       <AuthProvider>
         <BrowserRouter>
@@ -59,6 +66,7 @@ function App() {
           <div className="min-h-screen flex flex-col parallax-bg">
             <VoyageraNavbar />
             <main className="flex-1">
+              <RouteErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <Routes>
                   <Route path="/" element={<Index />} />
@@ -94,6 +102,7 @@ function App() {
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>
+              </RouteErrorBoundary>
             </main>
             <VoyageraFooter />
             <VoyageraChatbot />
@@ -102,6 +111,7 @@ function App() {
         </BrowserRouter>
       </AuthProvider>
     </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 

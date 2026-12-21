@@ -48,7 +48,6 @@ const baseHotels = [
         price: 380,
         images: [
             'https://images.unsplash.com/photo-1578662996442-48f60103fc96?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-            'https://images.unsplash.com/photo-1571896349842-33c89424de2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
             'https://images.unsplash.com/photo-1571896349842-33c89424de2d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80'
         ],
         amenities: ['Ski Access', 'WiFi', 'Restaurant', 'Wellness Center'],
@@ -137,7 +136,7 @@ function sanitizeCachedHotels(list) {
     return cleaned.length > 0 ? cleaned : null;
 }
 
-function readSessionCache(key) {
+function readPersistentCache(key) {
     try {
         const raw = localStorage.getItem(key);
         if (!raw) return null;
@@ -159,7 +158,7 @@ function readSessionCache(key) {
     }
 }
 
-function writeSessionCache(key, value) {
+function writePersistentCache(key, value) {
     try {
         localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: value }));
     } catch {}
@@ -175,12 +174,12 @@ export default function Accommodation() {
     const [searchParams, setSearchParams] = useSearchParams();
     const destinationQuery = searchParams.get('destination')?.trim() ?? '';
     const cacheKey = `voyegra_hotels_cache_${destinationQuery.toLowerCase() || 'all'}`;
-    const initialCached = readSessionCache(cacheKey);
+    const initialCached = readPersistentCache(cacheKey);
     const initialFallback = getFallbackHotels(destinationQuery);
     const initialHotels = Array.isArray(initialCached) && initialCached.length > 0 ? initialCached : initialFallback;
     const [destinationInput, setDestinationInput] = useState(destinationQuery);
     const [liveHotels, setLiveHotels] = useState(initialHotels);
-    const [dbHotelCities, setDbHotelCities] = useState(() => readSessionCache('voyegra_hotel_cities') || []);
+    const [dbHotelCities, setDbHotelCities] = useState(() => readPersistentCache('voyegra_hotel_cities') || []);
     const [isLoadingHotels, setIsLoadingHotels] = useState(initialHotels.length === 0);
     const [isRefreshingHotels, setIsRefreshingHotels] = useState(false);
     const [selectedHotel, setSelectedHotel] = useState(0);
@@ -200,7 +199,7 @@ export default function Accommodation() {
             .then((data) => {
                 if (Array.isArray(data.hotelCities) && data.hotelCities.length > 0) {
                     setDbHotelCities(data.hotelCities);
-                    writeSessionCache('voyegra_hotel_cities', data.hotelCities);
+                    writePersistentCache('voyegra_hotel_cities', data.hotelCities);
                 }
             })
             .catch(() => {});
@@ -208,7 +207,7 @@ export default function Accommodation() {
 
     useEffect(() => {
         let active = true;
-        const cachedForQuery = readSessionCache(cacheKey);
+        const cachedForQuery = readPersistentCache(cacheKey);
         const hasCached = Array.isArray(cachedForQuery) && cachedForQuery.length > 0;
         const fallbackForQuery = getFallbackHotels(destinationQuery);
         if (hasCached) {
@@ -244,7 +243,7 @@ export default function Accommodation() {
                     } else {
                         setSelectedHotel((prev) => (prev < mapped.length ? prev : 0));
                     }
-                    writeSessionCache(cacheKey, mapped);
+                    writePersistentCache(cacheKey, mapped);
                 } else {
                     setLiveHotels(fallbackForQuery);
                     setSelectedHotel(0);
@@ -557,7 +556,7 @@ export default function Accommodation() {
             <form onSubmit={handleDestinationSearch} className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
-                <Input value={destinationInput} onChange={(event) => setDestinationInput(event.target.value)} placeholder="Choose a destination, e.g. Paris or Tokyo" className="pl-10" aria-label="Search accommodations by destination"/>
+                <Input value={destinationInput} onChange={(event) => setDestinationInput(event.target.value)} placeholder="Choose a destination, e.g. Udaipur, Agra, or Jaipur" className="pl-10" aria-label="Search accommodations by destination"/>
               </div>
               <Button type="submit" className="bg-gradient-to-r from-sapphire to-emerald">Find Accommodations</Button>
               {destinationQuery && <Button type="button" variant="outline" onClick={() => setSearchParams({})}>Show Popular</Button>}
@@ -597,7 +596,7 @@ export default function Accommodation() {
             </div>
             {visibleHotels.map((hotel, index) => (<Card key={hotel.id} className={`cursor-pointer transition-all duration-300 border-0 ${selectedHotel === index
                 ? 'bg-gradient-to-r from-sapphire/20 to-emerald/20 border-2 border-sapphire/40'
-                : 'glass hover:bg-sapphire/5'}`} onClick={() => setSelectedHotel(index)}>
+                : 'glass hover:bg-sapphire/5'}`} onClick={() => { setSelectedHotel(index); setCurrentImageIndex(0); }}>
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
                     <img src={(hotel.images && hotel.images[0]) || fallbackHotelImage} alt={hotel.name} className="w-20 h-20 object-cover rounded-xl" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackHotelImage; }}/>
@@ -645,7 +644,7 @@ export default function Accommodation() {
 
                 {/* Image Indicators */}
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                  {(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.images || [fallbackHotelImage]).map((_, index) => (<button key={index} onClick={() => setCurrentImageIndex(index)} className={`w-3 h-3 rounded-full transition-all ${index === currentImageIndex
+                  {(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.images || [fallbackHotelImage]).map((_, index) => (<button key={index} type="button" aria-label={`Show image ${index + 1}`} onClick={() => setCurrentImageIndex(index)} className={`w-3 h-3 rounded-full transition-all ${index === currentImageIndex
                 ? 'bg-white'
                 : 'bg-white/50'}`}/>))}
                 </div>
