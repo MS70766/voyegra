@@ -118,10 +118,42 @@ function mapMongoHotel(h, idx) {
     };
 }
 
+const HOTEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function sanitizeCachedHotels(list) {
+    if (!Array.isArray(list)) return null;
+    const cleaned = list
+        .filter((h) => h && typeof h === 'object' && typeof h.name === 'string' && h.name.trim())
+        .map((h) => ({
+            ...h,
+            location: typeof h.location === 'string' && h.location.trim() ? h.location : 'India',
+            rating: Number.isFinite(Number(h.rating)) ? Number(h.rating) : 4.5,
+            reviews: Number.isFinite(Number(h.reviews)) ? Number(h.reviews) : 0,
+            price: Number.isFinite(Number(h.price)) ? Number(h.price) : 50,
+            images: Array.isArray(h.images) && h.images.length > 0 ? h.images.filter(Boolean) : [fallbackHotelImage],
+            amenities: Array.isArray(h.amenities) ? h.amenities.filter(Boolean) : [],
+            reviews_text: Array.isArray(h.reviews_text) ? h.reviews_text.filter(Boolean) : []
+        }));
+    return cleaned.length > 0 ? cleaned : null;
+}
+
 function readSessionCache(key) {
     try {
         const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        let data = parsed;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'ts' in parsed && 'data' in parsed) {
+            if (Date.now() - Number(parsed.ts) > HOTEL_CACHE_TTL_MS) {
+                localStorage.removeItem(key);
+                return null;
+            }
+            data = parsed.data;
+        }
+        if (key.startsWith('voyegra_hotels_cache_')) {
+            return sanitizeCachedHotels(data);
+        }
+        return Array.isArray(data) ? data.filter((v) => typeof v === 'string' && v.trim()) : data;
     } catch {
         return null;
     }
@@ -129,7 +161,7 @@ function readSessionCache(key) {
 
 function writeSessionCache(key, value) {
     try {
-        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data: value }));
     } catch {}
 }
 
@@ -568,7 +600,7 @@ export default function Accommodation() {
                 : 'glass hover:bg-sapphire/5'}`} onClick={() => setSelectedHotel(index)}>
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
-                    <img src={hotel.images[0]} alt={hotel.name} className="w-20 h-20 object-cover rounded-xl" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackHotelImage; }}/>
+                    <img src={(hotel.images && hotel.images[0]) || fallbackHotelImage} alt={hotel.name} className="w-20 h-20 object-cover rounded-xl" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackHotelImage; }}/>
                     <div className="flex-1">
                       <h3 className="font-semibold text-foreground mb-1">
                         {hotel.name}
@@ -600,7 +632,7 @@ export default function Accommodation() {
             <Card className="glass border-0 overflow-hidden">
               <div className="relative h-96">
                 {/* Image Slideshow */}
-                <img src={visibleHotels[selectedHotel].images[currentImageIndex]} alt={visibleHotels[selectedHotel].name} className="w-full h-full object-cover" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackHotelImage; }}/>
+                <img src={(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.images?.[currentImageIndex] || fallbackHotelImage)} alt={(visibleHotels[selectedHotel] ?? visibleHotels[0]).name} className="w-full h-full object-cover" onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = fallbackHotelImage; }}/>
                 <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"/>
                 
                 {/* Navigation Arrows */}
@@ -613,7 +645,7 @@ export default function Accommodation() {
 
                 {/* Image Indicators */}
                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                  {visibleHotels[selectedHotel].images.map((_, index) => (<button key={index} onClick={() => setCurrentImageIndex(index)} className={`w-3 h-3 rounded-full transition-all ${index === currentImageIndex
+                  {(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.images || [fallbackHotelImage]).map((_, index) => (<button key={index} onClick={() => setCurrentImageIndex(index)} className={`w-3 h-3 rounded-full transition-all ${index === currentImageIndex
                 ? 'bg-white'
                 : 'bg-white/50'}`}/>))}
                 </div>
@@ -621,11 +653,11 @@ export default function Accommodation() {
                 {/* Hotel Title Overlay */}
                 <div className="absolute bottom-6 left-6 text-white">
                   <h2 className="font-haglos text-3xl font-bold mb-2">
-                    {visibleHotels[selectedHotel].name}
+                    {(visibleHotels[selectedHotel] ?? visibleHotels[0]).name}
                   </h2>
                   <div className="flex items-center gap-2">
                     <MapPin className="h-4 w-4"/>
-                    <span>{visibleHotels[selectedHotel].location}</span>
+                    <span>{(visibleHotels[selectedHotel] ?? visibleHotels[0]).location}</span>
                   </div>
                 </div>
               </div>
@@ -636,19 +668,19 @@ export default function Accommodation() {
                   <div>
                     <h3 className="font-semibold text-lg mb-4">About This Hotel</h3>
                     <p className="text-muted-foreground leading-relaxed mb-6">
-                      {visibleHotels[selectedHotel].description}
+                      {(visibleHotels[selectedHotel] ?? visibleHotels[0]).description}
                     </p>
                     
                     <div className="flex items-center gap-2 mb-4">
-                      {renderStars(visibleHotels[selectedHotel].rating)}
-                      <span className="font-semibold">{visibleHotels[selectedHotel].rating}</span>
+                      {renderStars((visibleHotels[selectedHotel] ?? visibleHotels[0]).rating)}
+                      <span className="font-semibold">{(visibleHotels[selectedHotel] ?? visibleHotels[0]).rating}</span>
                       <span className="text-muted-foreground">
-                        ({visibleHotels[selectedHotel].reviews} reviews)
+                        ({(visibleHotels[selectedHotel] ?? visibleHotels[0]).reviews} reviews)
                       </span>
                     </div>
 
                     <div className="text-3xl font-bold text-sapphire mb-6">
-                      {formatPrice(visibleHotels[selectedHotel].price, visibleHotels[selectedHotel].location)}
+                      {formatPrice((visibleHotels[selectedHotel] ?? visibleHotels[0]).price, (visibleHotels[selectedHotel] ?? visibleHotels[0]).location)}
                       <span className="text-lg font-normal text-muted-foreground">/night</span>
                     </div>
 
@@ -667,7 +699,7 @@ export default function Accommodation() {
                   <div>
                     <h3 className="font-semibold text-lg mb-4">Amenities</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                      {visibleHotels[selectedHotel].amenities.map((amenity, index) => (<div key={index} className="flex items-center gap-2">
+                      {(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.amenities || []).map((amenity, index) => (<div key={index} className="flex items-center gap-2">
                           <div className="w-2 h-2 bg-emerald rounded-full"/>
                           <span className="text-sm">{amenity}</span>
                         </div>))}
@@ -675,7 +707,7 @@ export default function Accommodation() {
 
                     <h3 className="font-semibold text-lg mb-4">Recent Reviews</h3>
                     <div className="space-y-4">
-                      {visibleHotels[selectedHotel].reviews_text.map((review, index) => (<div key={index} className="glass rounded-lg p-4 border border-sapphire/20">
+                      {(((visibleHotels[selectedHotel] ?? visibleHotels[0]) ?? visibleHotels[0])?.reviews_text || []).map((review, index) => (<div key={index} className="glass rounded-lg p-4 border border-sapphire/20">
                           <p className="text-sm text-muted-foreground italic">
                             {review}
                           </p>

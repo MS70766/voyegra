@@ -1,4 +1,5 @@
 import asyncio
+from collections import OrderedDict
 import hashlib
 import json
 import math
@@ -1025,8 +1026,10 @@ ALLOWED_TTS_VOICES = {
     "en-IN-NeerjaExpressiveNeural",
     "en-IN-NeerjaNeural",
 }
-_tts_audio_cache: dict[str, bytes] = {}
+_tts_audio_cache: "OrderedDict[str, bytes]" = OrderedDict()
 _TTS_CACHE_LIMIT = 24
+_TTS_MAX_CACHE_BYTES = 8 * 1024 * 1024
+_tts_cache_bytes = 0
 
 
 class SpeakRequest(BaseModel):
@@ -1035,9 +1038,19 @@ class SpeakRequest(BaseModel):
     voice: Optional[str] = Field(default="en-IN-NeerjaExpressiveNeural", max_length=120)
     storyMode: bool = Field(default=True)
 
+    @field_validator("text")
+    @classmethod
+    def validate_non_blank_text(cls, v: str) -> str:
+        cleaned = str(v or "").strip()
+        if not cleaned:
+            raise ValueError("Text cannot be empty or whitespace only.")
+        return cleaned
+
 
 def clean_text_for_speech(raw: str, max_chars: int = 1200) -> str:
     text = str(raw or "")
+    text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
+    text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
     text = re.sub(r"https?://\S+", "", text)
     text = re.sub(r"[*`#_~]+", "", text)
@@ -1142,8 +1155,10 @@ async def speak(req: SpeakRequest):
         f"{selected_voice}|{city.casefold()}|{req.storyMode}|{raw_text}".encode("utf-8")
     ).hexdigest()
 
+    global _tts_cache_bytes
     cached_audio = _tts_audio_cache.get(cache_key)
     if cached_audio:
+        _tts_audio_cache.move_to_end(cache_key)
         return Response(
             content=cached_audio,
             media_type="audio/mpeg",
@@ -1154,7 +1169,7 @@ async def speak(req: SpeakRequest):
         try:
             script = await asyncio.wait_for(
                 asyncio.to_thread(build_storyteller_narration, raw_text, city),
-                timeout=15.0,
+                timeout=8.0,
             )
         except Exception:
             script = clean_text_for_speech(raw_text, max_chars=1100)
@@ -1167,15 +1182,20 @@ async def speak(req: SpeakRequest):
     try:
         audio_bytes, used_voice = await asyncio.wait_for(
             _synthesize_edge_tts_mp3(script, selected_voice),
-            timeout=20.0,
+            timeout=14.0,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Voice narration temporarily unavailable: {exc}")
 
-    if len(_tts_audio_cache) >= _TTS_CACHE_LIMIT:
-        oldest_key = next(iter(_tts_audio_cache))
-        _tts_audio_cache.pop(oldest_key, None)
-    _tts_audio_cache[cache_key] = audio_bytes
+    if len(audio_bytes) <= _TTS_MAX_CACHE_BYTES:
+        while _tts_audio_cache and (
+            len(_tts_audio_cache) >= _TTS_CACHE_LIMIT
+            or _tts_cache_bytes + len(audio_bytes) > _TTS_MAX_CACHE_BYTES
+        ):
+            _, evicted = _tts_audio_cache.popitem(last=False)
+            _tts_cache_bytes = max(0, _tts_cache_bytes - len(evicted))
+        _tts_audio_cache[cache_key] = audio_bytes
+        _tts_cache_bytes += len(audio_bytes)
 
     return Response(
         content=audio_bytes,

@@ -131,14 +131,16 @@ export function VoyageraVisitorPath() {
 
     useEffect(() => {
         const node = sectionRef.current;
+        const timers = [];
         const observer = new IntersectionObserver((entries) => {
             entries.forEach((entry) => {
                 if (entry.isIntersecting && !hasAnimated) {
                     setHasAnimated(true);
                     pathItems.forEach((_, index) => {
-                        setTimeout(() => {
+                        const t = window.setTimeout(() => {
                             setVisibleItems((prev) => [...new Set([...prev, index + 1])]);
                         }, index * 55);
+                        timers.push(t);
                     });
                 }
             });
@@ -147,6 +149,7 @@ export function VoyageraVisitorPath() {
             observer.observe(node);
         }
         return () => {
+            timers.forEach((t) => window.clearTimeout(t));
             if (node) {
                 observer.unobserve(node);
             }

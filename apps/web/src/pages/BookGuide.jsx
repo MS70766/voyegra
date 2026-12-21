@@ -163,7 +163,7 @@ export default function BookGuide() {
         const cleanInput = String(text || '').trim();
         if (!cleanInput) return;
 
-        const cacheKey = `${voiceStyle}::${cleanInput}`;
+        const cacheKey = `${voiceStyle}::${formData.destination.trim().toLowerCase()}::${cleanInput}`;
         const cachedBlob = storyAudioCacheRef.current.get(cacheKey);
         if (cachedBlob) {
             try {
@@ -193,8 +193,8 @@ export default function BookGuide() {
                 })
             });
             if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData?.detail || errData?.error || `Voice service failed (${response.status})`);
+                const errData = await response.json().catch(() => ({})); const fallbackMsg = response.status === 504 ? "Voice server timed out. Please retry." : response.status === 502 || response.status === 503 ? "Voice service is waking up. Please retry." : `Voice service failed (${response.status})`;
+                throw new Error(errData?.detail || errData?.error || fallbackMsg);
             }
             const blob = await response.blob();
             if (audioAbortRef.current !== controller) return;
@@ -217,6 +217,17 @@ export default function BookGuide() {
         }
     };
 
+    const recognitionRef = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            if (recognitionRef.current) {
+                try { recognitionRef.current.stop(); } catch {}
+                recognitionRef.current = null;
+            }
+        };
+    }, []);
+
     const toggleVoiceInput = () => {
         if (typeof window === 'undefined') return;
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -225,11 +236,16 @@ export default function BookGuide() {
             return;
         }
         if (isListening) {
+            if (recognitionRef.current) {
+                try { recognitionRef.current.stop(); } catch {}
+                recognitionRef.current = null;
+            }
             setIsListening(false);
             return;
         }
         try {
             const recognition = new SpeechRec();
+            recognitionRef.current = recognition;
             recognition.lang = 'en-IN';
             recognition.interimResults = false;
             recognition.maxAlternatives = 1;
@@ -241,10 +257,17 @@ export default function BookGuide() {
                     setAssistantInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
                 }
             };
-            recognition.onerror = () => setIsListening(false);
-            recognition.onend = () => setIsListening(false);
+            recognition.onerror = () => {
+                recognitionRef.current = null;
+                setIsListening(false);
+            };
+            recognition.onend = () => {
+                recognitionRef.current = null;
+                setIsListening(false);
+            };
             recognition.start();
         } catch {
+            recognitionRef.current = null;
             setIsListening(false);
         }
     };
@@ -265,7 +288,7 @@ export default function BookGuide() {
     const refreshGuideBookings = () => { if (!isAuthenticated) { setActiveGuideBookings([]); return; } coreApi.get('/checkout/my-bookings?type=GUIDE').then((r) => setActiveGuideBookings(r.bookings || [])).catch(() => {}); };
     useEffect(() => { refreshGuideBookings(); }, [isAuthenticated]);
     useEffect(() => { aiApi.get('/monuments').then((res) => { if (Array.isArray(res.monuments)) { const unique = Array.from(new Set(res.monuments.map((m) => m.city).filter(Boolean))); setUpscCities(unique); } }).catch(() => {}); }, []);
-    useEffect(() => { let active = true; const loadGuides = async () => { try { const res = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(res.guides) && res.guides.length > 0) setGuidesList(res.guides.map(mapPostgresGuide)); } catch { await new Promise((r) => setTimeout(r, 1200)); try { const retry = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(retry.guides) && retry.guides.length > 0) setGuidesList(retry.guides.map(mapPostgresGuide)); } catch {} } }; loadGuides(); return () => { active = false; }; }, []);
+    useEffect(() => { let active = true; let retryTimer = null; const loadGuides = async () => { try { const res = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(res.guides) && res.guides.length > 0) setGuidesList(res.guides.map(mapPostgresGuide)); } catch { if (!active) return; retryTimer = setTimeout(async () => { if (!active) return; try { const retry = await coreApi.get('/guides?limit=50'); if (active && Array.isArray(retry.guides) && retry.guides.length > 0) setGuidesList(retry.guides.map(mapPostgresGuide)); } catch {} }, 1200); } }; loadGuides(); return () => { active = false; if (retryTimer) clearTimeout(retryTimer); }; }, []);
     const navigate = useNavigate();
     const handleInputChange = (field, value) => {
         setFormData(prev => ({ ...prev, [field]: value }));
@@ -783,7 +806,7 @@ export default function BookGuide() {
                                 <div key={`${message.role}-${index}`} className={`rounded-lg px-3 py-2.5 text-sm ${message.role === 'traveler' ? 'ml-8 bg-sapphire text-white' : 'mr-2 bg-muted border border-border/60'}`}>
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                                     <p className="font-medium text-xs">{message.role === 'traveler' ? 'You' : 'Voyagera Heritage Guide'}</p>
-                                    {message.role === 'assistant' && !assistantLoading && (
+                                    {message.role === 'assistant' && !assistantLoading && !/^(ai engine notice:|no heritage entry found|no verified upsc|retrieving )/i.test(String(message.text || '').trim()) && (
                                       <Button
                                         type="button"
                                         size="sm"
