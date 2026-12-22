@@ -8,10 +8,10 @@ export function VoyageraFooter() {
       <div className="absolute inset-0 parallax-bg opacity-30"/>
       
       {/* Decorative Elements */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-sapphire/5 to-emerald/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
-      <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-emerald/5 to-sapphire/5 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-sapphire/5 to-emerald/5 rounded-full blur-3xl"/>
+      <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-emerald/5 to-sapphire/5 rounded-full blur-3xl"/>
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+      <div className="container mx-auto px-6 lg:px-8 relative z-10">
         {/* Newsletter Section */}
         <div className="py-16 border-b border-sapphire/20">
           <div className="max-w-3xl mx-auto text-center">

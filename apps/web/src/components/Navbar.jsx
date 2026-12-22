@@ -30,7 +30,7 @@ export function Navbar() {
           AI Recommendations
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="w-[calc(100vw-2rem)] sm:w-64">
+      <DropdownMenuContent align="center" className="w-64">
         <DropdownMenuItem className="flex items-center gap-2">
           <MapPin className="h-4 w-4"/>
           <div>

@@ -427,12 +427,12 @@ export default function Flights() {
         return (<div className="min-h-screen bg-background py-20">
         <section className="relative py-24 overflow-hidden">
           <div className="absolute inset-0 parallax-bg opacity-40"/>
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="container mx-auto px-6 lg:px-8 relative z-10">
             <div className="text-center max-w-2xl mx-auto">
               <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald to-emerald-light mb-8">
                 <CheckCircle className="h-10 w-10 text-white"/>
               </div>
-              <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-8 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-8 bg-gradient-to-r from-emerald to-emerald-light bg-clip-text text-transparent">
                 BOOKING CONFIRMED
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -458,7 +458,7 @@ export default function Flights() {
     if (bookingStep === 'payment' && selectedFlight) {
         return (<div className="min-h-screen bg-background pt-24">
         <section className="relative py-24 overflow-hidden">
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="container mx-auto px-6 lg:px-8 relative z-10">
             <button onClick={() => setBookingStep('browse')} className="inline-flex items-center gap-2 text-sapphire hover:text-sapphire-dark mb-8 transition-colors">
               <ArrowLeft className="h-4 w-4"/>
               Back to Flights
@@ -519,7 +519,7 @@ export default function Flights() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Plane className="h-5 w-5 text-sapphire"/>
@@ -527,7 +527,7 @@ export default function Flights() {
                 Flight Comparison Engine
               </span>
             </div>
-            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               COMPARE FLIGHTS
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-12">
@@ -540,7 +540,7 @@ export default function Flights() {
 
       {/* Search and Filters */}
       <section className="py-8 bg-muted/30">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="grid md:grid-cols-5 gap-4 mb-6">
             <div>
               <Label htmlFor="from">From</Label>
@@ -674,7 +674,7 @@ export default function Flights() {
 
       {/* Flight Results */}
       <section className="py-8">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="space-y-4">
             {filteredAndSortedFlights.map((flight) => (<Card key={flight.id} className="hover:shadow-xl transition-all duration-300 travel-card">
                 <CardContent className="p-6">

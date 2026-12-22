@@ -134,7 +134,7 @@ export default function VirtualTours() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Camera className="h-5 w-5 text-sapphire"/>
@@ -142,7 +142,7 @@ export default function VirtualTours() {
                 Immersive 360° Experiences
               </span>
             </div>
-            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               VIRTUAL TOURS
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -155,7 +155,7 @@ export default function VirtualTours() {
 
       {/* Search and Filter Section */}
       <section className="py-12 bg-muted/30">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="space-y-6">
             <div className="relative">
               <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
@@ -184,7 +184,7 @@ export default function VirtualTours() {
 
       {/* Tours Grid */}
       <section className="py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           {filteredTours.length > 0 ? (<div className="grid md:grid-cols-2 gap-8">
               {filteredTours.map((tour) => (<Card key={tour.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 flex flex-col h-full">
                   <div className="relative bg-gradient-to-br from-sapphire/20 to-emerald/20 h-48 flex items-center justify-center group">
@@ -211,7 +211,7 @@ export default function VirtualTours() {
                     <div className="space-y-4">
                       <p className="text-sm text-muted-foreground leading-relaxed">{tour.description}</p>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                      <div className="grid grid-cols-2 gap-3 text-sm">
                         <div className="flex items-center gap-2 bg-muted/50 p-2 rounded">
                           <Clock className="h-4 w-4 text-muted-foreground"/>
                           <div>
@@ -273,7 +273,7 @@ export default function VirtualTours() {
 
       {/* Info Section */}
       <section className="py-20 bg-gradient-to-r from-sapphire/10 to-emerald/10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="grid md:grid-cols-3 gap-8">
             <Card className="border-0">
               <CardContent className="pt-6">

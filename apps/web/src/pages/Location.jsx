@@ -187,9 +187,9 @@ export default function Location() {
     };
     return (<div className="min-h-screen bg-background">
       {/* Hero Section */}
-      <section className="relative pt-24 sm:pt-28 pb-10 sm:pb-16 overflow-hidden">
+      <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Globe className="h-5 w-5 text-sapphire"/>
@@ -197,10 +197,10 @@ export default function Location() {
                 Interactive Mapping
               </span>
             </div>
-            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-6 sm:mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               WORLD MAP
             </h1>
-            <p className="text-base sm:text-xl text-muted-foreground leading-relaxed mb-6 sm:mb-10">
+            <p className="text-xl text-muted-foreground leading-relaxed mb-12">
               Discover destinations worldwide, pin your dream locations, and save them for future travel planning.
               Your personalized travel map awaits.
             </p>
@@ -210,9 +210,9 @@ export default function Location() {
 
       {/* Map Controls */}
       <section className="py-8 bg-muted/30">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-            <div className="flex flex-wrap gap-2 sm:gap-4 w-full md:w-auto justify-center md:justify-start">
+            <div className="flex gap-4">
               <Button variant={mapMode === 'explore' ? 'default' : 'outline'} onClick={() => { setMapMode('explore'); setSelectedLocations([]); }} className="bg-gradient-to-r from-sapphire to-sapphire-dark hover:opacity-90">
                 <Search className="h-4 w-4 mr-2"/>
                 Explore Mode
@@ -223,10 +223,10 @@ export default function Location() {
               </Button>
             </div>
             
-            <div className="flex flex-wrap sm:flex-nowrap gap-3 items-center w-full md:w-auto">
-              <div className="relative flex-1 sm:flex-none min-w-0">
+            <div className="flex gap-4 items-center">
+              <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
-                <Input placeholder="Search destinations..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10 w-full sm:w-64"/>
+                <Input placeholder="Search destinations..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10 w-64"/>
               </div>
               <Badge variant="secondary">
                 {mapMode === 'plan' ? selectedLocations.length : savedLocations.length}{' '}
@@ -237,7 +237,7 @@ export default function Location() {
         </div>
       </section>
 
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="container mx-auto px-6 lg:px-8 py-8">
         {/* Interactive Map */}
         <RealWorldMap selectedLocations={selectedLocations} onLocationClick={setSelectedLocations} savedLocations={savedLocations} onSaveLocation={saveLocation} onSaveAllLocations={saveAllLocations} onRemoveLocation={removeLocation} mode={mapMode} searchQuery={searchQuery}/>
 
@@ -248,9 +248,9 @@ export default function Location() {
             return (<div className="mt-12">
               <Card>
                 <CardHeader>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+                  <div className="flex items-center justify-between w-full">
                     <div>
-                      <CardTitle className="text-2xl sm:text-3xl font-haglos mb-2">{summary.title}</CardTitle>
+                      <CardTitle className="text-3xl font-haglos mb-2">{summary.title}</CardTitle>
                       <p className="text-sm text-muted-foreground">
                         Coordinates: {selectedLocation.lat.toFixed(4)}°, {selectedLocation.lng.toFixed(4)}°
                       </p>

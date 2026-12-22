@@ -116,7 +116,7 @@ export default function TravelFAQ() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <HelpCircle className="h-5 w-5 text-sapphire"/>
@@ -124,7 +124,7 @@ export default function TravelFAQ() {
                 Common Travel Questions Answered
               </span>
             </div>
-            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               TRAVEL FAQ
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -137,7 +137,7 @@ export default function TravelFAQ() {
 
       {/* Search Section */}
       <section className="py-12 bg-muted/30">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="max-w-3xl mx-auto space-y-6">
             <div className="relative">
               <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
@@ -160,7 +160,7 @@ export default function TravelFAQ() {
 
       {/* FAQ List */}
       <section className="py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="max-w-4xl mx-auto space-y-4">
             {filteredFAQ.length > 0 ? (filteredFAQ.map((item) => (<Card key={item.id} className="overflow-hidden hover:shadow-md transition-shadow">
                   <Collapsible open={expandedItems.has(item.id)} onOpenChange={() => toggleItem(item.id)}>
@@ -199,7 +199,7 @@ export default function TravelFAQ() {
 
       {/* Quick Links */}
       <section className="py-20 bg-gradient-to-r from-sapphire/10 to-emerald/10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <h2 className="font-haglos text-3xl font-bold mb-12 text-center">Quick Help Categories</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Card className="text-center hover:shadow-lg transition-shadow">
@@ -236,7 +236,7 @@ export default function TravelFAQ() {
 
       {/* Contact Support */}
       <section className="py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="max-w-3xl mx-auto text-center">
             <h2 className="font-haglos text-3xl font-bold mb-6">Didn't find your answer?</h2>
             <p className="text-lg text-muted-foreground mb-8">

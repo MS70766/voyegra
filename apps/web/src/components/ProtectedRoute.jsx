@@ -16,7 +16,7 @@ export function ProtectedRoute({ children, message }) {
     }
     if (!isAuthenticated) {
         return (<div className="min-h-screen bg-background flex items-center justify-center py-12">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 max-w-2xl">
+        <div className="container mx-auto px-6 lg:px-8 max-w-2xl">
           <Card className="border-2 border-sapphire/20">
             <CardContent className="p-12 text-center">
               <div className="w-20 h-20 rounded-full bg-gradient-to-r from-sapphire to-emerald flex items-center justify-center mx-auto mb-8">

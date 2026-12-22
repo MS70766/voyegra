@@ -144,7 +144,7 @@ export default function ExpertTips() {
       {/* Hero Section */}
       <section className="relative py-24 overflow-hidden">
         <div className="absolute inset-0 parallax-bg opacity-40"/>
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="container mx-auto px-6 lg:px-8 relative z-10">
           <div className="text-center max-w-4xl mx-auto">
             <div className="inline-flex items-center gap-2 glass rounded-full px-6 py-3 mb-8 border border-sapphire/30">
               <Lightbulb className="h-5 w-5 text-sapphire"/>
@@ -152,7 +152,7 @@ export default function ExpertTips() {
                 Insider Knowledge from Travel Experts
               </span>
             </div>
-            <h1 className="font-haglos text-3xl sm:text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+            <h1 className="font-haglos text-5xl md:text-7xl font-bold mb-8 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
               EXPERT TIPS
             </h1>
             <p className="text-xl text-muted-foreground leading-relaxed mb-8">
@@ -165,7 +165,7 @@ export default function ExpertTips() {
 
       {/* Search and Filter Section */}
       <section className="py-12 bg-muted/30">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <div className="space-y-6">
             <div className="relative">
               <div className="absolute left-4 top-1/2 transform -translate-y-1/2">
@@ -205,7 +205,7 @@ export default function ExpertTips() {
 
       {/* Tips Grid */}
       <section className="py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           {filteredTips.length > 0 ? (<div className="space-y-6">
               {filteredTips.map((tip) => (<Card key={tip.id} className="overflow-hidden hover:shadow-lg transition-all duration-300">
                   <CardHeader className="pb-4">
@@ -276,7 +276,7 @@ export default function ExpertTips() {
 
       {/* Expert Bio Section */}
       <section className="py-20 bg-gradient-to-r from-sapphire/10 to-emerald/10">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-6 lg:px-8">
           <h2 className="font-haglos text-3xl font-bold mb-12 text-center">Our Travel Experts</h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {Array.from(new Set(tips.map(t => t.expert))).map((expert, idx) => (<Card key={idx} className="text-center">

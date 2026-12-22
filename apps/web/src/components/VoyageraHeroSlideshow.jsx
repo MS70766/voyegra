@@ -104,7 +104,7 @@ export function VoyageraHeroSlideshow() {
             </div>
 
             {/* Main Heading */}
-            <h1 className={`font-haglos text-4xl sm:text-6xl md:text-8xl lg:text-9xl font-bold mb-8 leading-tight transition-all duration-1000 ease-out delay-200 bg-gradient-to-r from-sapphire-light via-white to-emerald-light bg-clip-text text-transparent ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
+            <h1 className={`font-haglos text-6xl md:text-8xl lg:text-9xl font-bold mb-8 leading-tight transition-all duration-1000 ease-out delay-200 bg-gradient-to-r from-sapphire-light via-white to-emerald-light bg-clip-text text-transparent ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
               {destinations[currentSlide].title}
             </h1>
             

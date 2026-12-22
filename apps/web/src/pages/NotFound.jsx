@@ -13,7 +13,7 @@ const NotFound = () => {
           <div className="w-32 h-32 mx-auto mb-6 bg-gradient-to-br from-primary to-accent rounded-full flex items-center justify-center">
             <MapPin className="h-16 w-16 text-white"/>
           </div>
-          <h1 className="text-4xl sm:text-6xl md:text-8xl font-bold mb-4 bg-gradient-to-r from-ocean to-forest bg-clip-text text-transparent">
+          <h1 className="text-6xl md:text-8xl font-bold mb-4 bg-gradient-to-r from-ocean to-forest bg-clip-text text-transparent">
             404
           </h1>
           <h2 className="text-2xl md:text-3xl font-semibold mb-4 text-foreground">

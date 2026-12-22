@@ -66,7 +66,7 @@ export default function SignUp() {
     };
     const strength = passwordStrength(formData.password);
     return (<div className="min-h-screen bg-background flex items-center justify-center py-12">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto">
           
           {/* Left Side - Sign Up Form */}
@@ -86,7 +86,7 @@ export default function SignUp() {
                       {error}
                     </div>)}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label htmlFor="firstName">First Name</Label>
                       <div className="relative">
@@ -194,7 +194,7 @@ export default function SignUp() {
           {/* Right Side - Branding */}
           <div className="text-center lg:text-left">
             <div className="mb-8">
-              <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-emerald-light to-sapphire-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-emerald-light to-sapphire-light bg-clip-text text-transparent">
                 Start Your Journey with VOYAGERA
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">

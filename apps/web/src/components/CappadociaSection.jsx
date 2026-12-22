@@ -8,8 +8,8 @@ export function CappadociaSection() {
     ];
     return (<section className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 relative overflow-hidden">
       {/* Decorative Elements */}
-      <div className="absolute top-20 right-20 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
-      <div className="absolute bottom-20 left-20 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl max-w-[90vw] pointer-events-none"/>
+      <div className="absolute top-20 right-20 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl"/>
+      <div className="absolute bottom-20 left-20 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl"/>
       
       <div className="container mx-auto px-6 lg:px-12 py-20">
         <div className="grid lg:grid-cols-2 gap-12 items-center min-h-screen">
@@ -27,7 +27,7 @@ export function CappadociaSection() {
 
             {/* Main Content */}
             <div className="space-y-6">
-              <h2 className="font-playfair text-3xl sm:text-5xl lg:text-7xl text-white font-medium">
+              <h2 className="font-playfair text-5xl lg:text-7xl text-white font-medium">
                 Cappadocia
               </h2>
               
@@ -52,7 +52,7 @@ export function CappadociaSection() {
 
           {/* Right Image */}
           <div className="relative">
-            <div className="relative h-[320px] sm:h-[460px] lg:h-[600px] rounded-2xl overflow-hidden">
+            <div className="relative h-[600px] rounded-2xl overflow-hidden">
               <img src="https://images.unsplash.com/photo-1606719467692-1d1e2d2fe2ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80" alt="Hot air balloons in Cappadocia" className="w-full h-full object-cover"/>
               
               {/* Floating Hot Air Balloon Pins */}

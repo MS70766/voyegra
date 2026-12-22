@@ -47,13 +47,13 @@ export default function SignIn() {
         setFormData(prev => ({ ...prev, [field]: value }));
     };
     return (<div className="min-h-screen bg-background flex items-center justify-center pt-24 pb-12">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto">
           
           {/* Left Side - Branding */}
           <div className="text-center lg:text-left">
             <div className="mb-8">
-              <h1 className="font-haglos text-3xl sm:text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
+              <h1 className="font-haglos text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-sapphire-light to-emerald-light bg-clip-text text-transparent">
                 Welcome Back to VOYAGERA
               </h1>
               <p className="text-xl text-muted-foreground leading-relaxed">
@@ -62,7 +62,7 @@ export default function SignIn() {
               </p>
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 text-center">
+            <div className="grid grid-cols-2 gap-6 text-center">
               <div className="glass rounded-xl p-6 border border-sapphire/30">
                 <div className="w-12 h-12 rounded-full bg-gradient-to-r from-sapphire to-sapphire-dark flex items-center justify-center mx-auto mb-4">
                   <User className="h-6 w-6 text-white"/>
