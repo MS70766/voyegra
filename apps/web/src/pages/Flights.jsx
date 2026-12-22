@@ -321,6 +321,61 @@ function mapMongoFlight(f, idx) {
 }
 
 export default function Flights() {
+    const [savedFlightIds, setSavedFlightIds] = useState(() => {
+        try {
+            const raw = localStorage.getItem('voyegra_saved_flights_v1');
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+            return [];
+        }
+    });
+    const [showSavedOnly, setShowSavedOnly] = useState(false);
+    const [compareFlightIds, setCompareFlightIds] = useState([]);
+    const [showCompareModal, setShowCompareModal] = useState(false);
+    const [flightActionNotice, setFlightActionNotice] = useState('');
+
+    const formatFlightAmount = (amountInr, fallbackUsd, arrival) => {
+        if (amountInr != null && Number.isFinite(Number(amountInr))) {
+            return new Intl.NumberFormat('en-IN', {
+                style: 'currency',
+                currency: 'INR',
+                maximumFractionDigits: 0
+            }).format(Math.round(Number(amountInr)));
+        }
+        return formatPrice(Number(fallbackUsd || 0), arrival);
+    };
+
+    const toggleSaveFlight = (flightId) => {
+        const id = String(flightId);
+        setSavedFlightIds((prev) => {
+            const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+            try {
+                localStorage.setItem('voyegra_saved_flights_v1', JSON.stringify(next));
+            } catch {
+                // Storage unavailable
+            }
+            return next;
+        });
+        setFlightActionNotice('');
+    };
+
+    const toggleCompareFlight = (flightId) => {
+        const id = String(flightId);
+        setCompareFlightIds((prev) => {
+            if (prev.includes(id)) {
+                setFlightActionNotice('');
+                return prev.filter((x) => x !== id);
+            }
+            if (prev.length >= 3) {
+                setFlightActionNotice('You can compare up to 3 flights at a time. Remove one first.');
+                return prev;
+            }
+            setFlightActionNotice('');
+            return [...prev, id];
+        });
+    };
+
     const [flights, setFlights] = useState([]);
     const [fromCity, setFromCity] = useState('');
     const [toCity, setToCity] = useState('');
@@ -681,7 +736,37 @@ export default function Flights() {
       <section className="py-8">
         <div className="container mx-auto px-6 lg:px-8">
           <div className="space-y-4">
-            {filteredAndSortedFlights.map((flight) => (<Card key={flight.id} className="hover:shadow-xl transition-all duration-300 travel-card">
+            
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSavedOnly((prev) => !prev)}
+                aria-pressed={showSavedOnly}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${showSavedOnly ? 'border-red-500/60 bg-red-500/15 text-red-400' : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'}`}
+              >
+                {showSavedOnly ? 'Showing Saved' : 'Saved'} ({savedFlightIds.length})
+              </button>
+              {compareFlightIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowCompareModal(true)}
+                  className="rounded-full border border-sapphire/60 bg-sapphire/15 px-3 py-1 text-xs font-medium text-sapphire hover:bg-sapphire/25"
+                >
+                  Compare Selected ({compareFlightIds.length}/3)
+                </button>
+              )}
+            </div>
+            {flightActionNotice && (
+              <p role="status" className="text-xs text-amber-400">{flightActionNotice}</p>
+            )}
+          </div>
+          {showSavedOnly && filteredAndSortedFlights.filter((f) => savedFlightIds.includes(String(f.id))).length === 0 && (
+            <div className="rounded-xl border border-border bg-card/60 p-6 text-center text-sm text-muted-foreground">
+              No saved flights match your current filters. Tap the heart on any flight to bookmark it.
+            </div>
+          )}
+          {(showSavedOnly ? filteredAndSortedFlights.filter((f) => savedFlightIds.includes(String(f.id))) : filteredAndSortedFlights).map((flight) => (<Card key={flight.id} className="hover:shadow-xl transition-all duration-300 travel-card">
                 <CardContent className="p-6">
                   <div className="grid grid-cols-1 lg:grid-cols-6 gap-4 items-center">
                     
@@ -768,12 +853,8 @@ export default function Flights() {
                         <Button variant="outline" size="sm" className="flex-1" onClick={() => setExpandedFlight(expandedFlight === flight.id ? null : flight.id)}>
                           Details
                         </Button>
-                        <Button variant="outline" size="sm" onClick={() => toggleCompare(flight.id)} className={compareList.includes(flight.id) ? 'bg-sapphire text-white' : ''}>
-                          <GitCompare className="h-4 w-4"/>
-                        </Button>
-                        <Button variant="outline" size="sm">
-                          <Heart className="h-4 w-4"/>
-                        </Button>
+                        <Button type="button" variant={compareFlightIds.includes(String(flight.id)) ? 'default' : 'outline'} size="sm" onClick={() => toggleCompareFlight(flight.id)} aria-label={compareFlightIds.includes(String(flight.id)) ? 'Remove from comparison' : 'Add to comparison'} aria-pressed={compareFlightIds.includes(String(flight.id))} title={compareFlightIds.includes(String(flight.id)) ? 'Added to compare (click to remove)' : 'Compare flight (up to 3)'}><GitCompare className="h-4 w-4"/></Button>
+                        <Button type="button" variant="outline" size="sm" onClick={() => toggleSaveFlight(flight.id)} aria-label={savedFlightIds.includes(String(flight.id)) ? 'Remove from saved flights' : 'Save flight'} aria-pressed={savedFlightIds.includes(String(flight.id))} title={savedFlightIds.includes(String(flight.id)) ? 'Saved' : 'Save flight'} className={savedFlightIds.includes(String(flight.id)) ? 'border-red-500/60 bg-red-500/10 text-red-500 hover:text-red-400' : ''}><Heart className={`h-4 w-4 ${savedFlightIds.includes(String(flight.id)) ? 'fill-red-500 text-red-500' : ''}`}/></Button>
                       </div>
                     </div>
                   </div>
@@ -845,6 +926,107 @@ export default function Flights() {
                 </p>
               </CardContent>
             </Card>)}
+          {compareFlightIds.length > 0 && !showCompareModal && (
+            <div className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-sapphire/40 bg-card/95 px-4 py-3 shadow-2xl backdrop-blur">
+              <p className="text-xs sm:text-sm font-medium">
+                {compareFlightIds.length} flight{compareFlightIds.length > 1 ? 's' : ''} selected to compare
+                <span className="text-muted-foreground"> (max 3)</span>
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setCompareFlightIds([]); setFlightActionNotice(''); }}
+                  className="rounded-lg border border-border px-2.5 py-1.5 text-xs hover:bg-muted"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCompareModal(true)}
+                  disabled={compareFlightIds.length < 2}
+                  className="rounded-lg bg-gradient-to-r from-sapphire to-emerald px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  Compare ({compareFlightIds.length})
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showCompareModal && compareFlightIds.length > 0 && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+              onClick={() => setShowCompareModal(false)}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Compare Flights"
+                className="w-full max-w-4xl max-h-[85vh] overflow-auto rounded-2xl border border-sapphire/30 bg-card p-5 shadow-2xl space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold">Compare Flights</h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowCompareModal(false)}
+                    aria-label="Close comparison"
+                    className="rounded-md border border-border px-2.5 py-1 text-sm hover:bg-muted"
+                  >
+                    &times;
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        <th className="py-2 pr-4 text-xs font-medium text-muted-foreground">Metric</th>
+                        {flights.filter((cf) => compareFlightIds.includes(String(cf.id))).map((cf) => (
+                          <th key={cf.id} className="min-w-[180px] py-2 px-3 align-top">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-semibold">{cf.airline}</p>
+                                <p className="text-xs font-normal text-muted-foreground">{cf.id}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleCompareFlight(cf.id)}
+                                aria-label="Remove flight"
+                                className="text-xs text-muted-foreground hover:text-destructive"
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {[
+                        { label: 'Route', render: (cf) => `${cf.departure} -> ${cf.arrival}` },
+                        { label: 'Schedule', render: (cf) => `${cf.departureTime} - ${cf.arrivalTime}` },
+                        { label: 'Duration', render: (cf) => cf.duration },
+                        { label: 'Stops', render: (cf) => (cf.stops === 0 ? 'Non-stop' : `${cf.stops} stop${cf.stops > 1 ? 's' : ''}`) },
+                        { label: 'Aircraft', render: (cf) => cf.aircraft || '-' },
+                        { label: 'Baggage', render: (cf) => `${cf.baggage?.cabin || '7kg'} / ${cf.baggage?.checked || '20kg'}` },
+                        { label: 'CO2', render: (cf) => (cf.carbonEmission != null ? `${cf.carbonEmission}t` : '-') },
+                        { label: 'Rating', render: (cf) => (cf.rating != null ? `${cf.rating} / 5` : '-') },
+                        { label: 'Economy', render: (cf) => formatFlightAmount(cf.classesInr?.economy ?? cf.priceInr, cf.classes?.economy ?? cf.price, cf.arrival) },
+                        { label: 'Business', render: (cf) => formatFlightAmount(cf.classesInr?.business ?? (cf.priceInr != null ? Math.round(cf.priceInr * 2.4) : null), cf.classes?.business, cf.arrival) },
+                        { label: 'First', render: (cf) => formatFlightAmount(cf.classesInr?.first ?? (cf.priceInr != null ? Math.round(cf.priceInr * 4.2) : null), cf.classes?.first, cf.arrival) },
+                      ].map((row) => (
+                        <tr key={row.label}>
+                          <td className="py-2 pr-4 text-xs font-medium text-muted-foreground">{row.label}</td>
+                          {flights.filter((cf) => compareFlightIds.includes(String(cf.id))).map((cf) => (
+                            <td key={cf.id} className="py-2 px-3 font-medium">{row.render(cf)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </div>);
