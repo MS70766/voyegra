@@ -1,65 +1,72 @@
 // Supported countries and their currencies
-// Add more countries by adding to this object (see comment below)
 const currencyMap = {
-    'Japan': { code: 'JPY', symbol: '¥', rate: 75 },
+    'Japan': { code: 'JPY', symbol: '\u00A5', rate: 75 },
     'Australia': { code: 'AUD', symbol: 'A$', rate: 1.5 },
     'USA': { code: 'USD', symbol: '$', rate: 1 },
-    'India': { code: 'INR', symbol: '₹', rate: 82 },
-    'Dubai': { code: 'AED', symbol: 'د.إ', rate: 3.67 },
-    'Spain': { code: 'EUR', symbol: '€', rate: 0.92 },
-    'UK': { code: 'GBP', symbol: '£', rate: 0.79 },
-    'Russia': { code: 'RUB', symbol: '₽', rate: 75 },
-    'France': { code: 'EUR', symbol: '€', rate: 0.92 },
-    // ===== ADD MORE COUNTRIES BELOW =====
-    // 'Country Name': { code: 'CURRENCY_CODE', symbol: 'symbol', rate: conversion_rate_to_usd },
-    // Example: 'Canada': { code: 'CAD', symbol: 'C$', rate: 1.35 },
-    // Example: 'Germany': { code: 'EUR', symbol: '€', rate: 0.92 },
-    // Example: 'Italy': { code: 'EUR', symbol: '€', rate: 0.92 },
-    // Example: 'Thailand': { code: 'THB', symbol: '฿', rate: 35 },
-    // Example: 'Singapore': { code: 'SGD', symbol: 'S$', rate: 1.34 },
-    // ===== END OF ADDITIONAL COUNTRIES =====
+    'India': { code: 'INR', symbol: '\u20B9', rate: 82 },
+    'Dubai': { code: 'AED', symbol: '\u062F.\u0625', rate: 3.67 },
+    'Spain': { code: 'EUR', symbol: '\u20AC', rate: 0.92 },
+    'UK': { code: 'GBP', symbol: '\u00A3', rate: 0.79 },
+    'Russia': { code: 'RUB', symbol: '\u20BD', rate: 75 },
+    'France': { code: 'EUR', symbol: '\u20AC', rate: 0.92 },
 };
+
+// Format an amount already denominated in INR (whole rupees, Indian grouping)
+export function formatINR(amountInInr) {
+    const num = Number(amountInInr);
+    if (!Number.isFinite(num)) return '\u20B90';
+    return new Intl.NumberFormat('en-IN', {
+        style: 'currency',
+        currency: 'INR',
+        maximumFractionDigits: 0,
+    }).format(Math.round(num));
+}
+
 // Extract country from location string (e.g., "Santorini, Greece" -> "Greece")
 export function getCountryFromLocation(location) {
-    const parts = location.split(',').map(part => part.trim());
-    return parts[parts.length - 1];
+    const safe = String(location || '');
+    const parts = safe.split(',').map(part => part.trim()).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : '';
 }
+
 // Get currency info for a location
 export function getCurrencyForLocation(location) {
-    const country = getCountryFromLocation(location);
-    // Check exact match first
+    const safe = String(location || '');
+    const country = getCountryFromLocation(safe);
     if (currencyMap[country]) {
         return currencyMap[country];
     }
-    // Check partial matches (e.g., "Switzerland" contains "Swiss Alps")
     for (const [countryKey, currencyInfo] of Object.entries(currencyMap)) {
-        if (location.includes(countryKey)) {
+        if (safe.includes(countryKey)) {
             return currencyInfo;
         }
     }
-    // Default to USD if country not found
     return currencyMap['USA'];
 }
+
 // Convert price from USD to target currency
 export function convertPrice(priceInUSD, location) {
     const currency = getCurrencyForLocation(location);
-    return Math.round(priceInUSD * currency.rate * 100) / 100;
+    return Math.round(Number(priceInUSD || 0) * currency.rate * 100) / 100;
 }
+
 // Format price with currency symbol
 export function formatPrice(priceInUSD, location) {
     const convertedPrice = convertPrice(priceInUSD, location);
     const currency = getCurrencyForLocation(location);
-    // Format with appropriate decimal places
+    if (currency.code === 'INR') {
+        return formatINR(convertedPrice);
+    }
     const formatted = currency.code === 'JPY'
         ? Math.round(convertedPrice).toString()
         : convertedPrice.toFixed(2);
     return `${currency.symbol}${formatted}`;
 }
-// Get currency code for a location
+
 export function getCurrencyCode(location) {
     return getCurrencyForLocation(location).code;
 }
-// Get currency symbol for a location
+
 export function getCurrencySymbol(location) {
     return getCurrencyForLocation(location).symbol;
 }

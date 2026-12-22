@@ -11,7 +11,7 @@ import { Plane, Star, Wifi, Utensils, Luggage, ChevronDown, ChevronUp, Crown, Ar
 import { StripePaymentConfig } from "@/components/StripePaymentConfig";
 import { useAuth } from "@/hooks/use-auth";
 import { useNavigate } from "react-router-dom";
-import { formatPrice } from "@/lib/currency";
+import { formatPrice, formatINR } from "@/lib/currency";
 import { coreApi } from "@/lib/apiClient";
 // Flight comparison catalog
 const flightData = [
@@ -282,7 +282,7 @@ const flightData = [
 ];
 const defaultRouteFlights = flightData.filter((flight) => flight.departure.includes('(JFK)') && flight.arrival.includes('(NRT)'));
 function mapMongoFlight(f, idx) {
-    const priceInr = Number(f.pricePerPassengerInr || f.basePriceInr || 4500);
+    const priceInr = Math.round(Number(f.pricePerPassengerInr || f.basePriceInr || 4500));
     const priceUsd = Math.round((priceInr / 82) * 100) / 100;
     const durHrs = Number(f.durationHours || 2.5);
     const wholeHrs = Math.floor(durHrs);
@@ -308,8 +308,13 @@ function mapMongoFlight(f, idx) {
         baggage: { cabin: "7kg", checked: "20kg" },
         classes: {
             economy: priceUsd,
-            business: Math.round(priceUsd * 2.4),
-            first: Math.round(priceUsd * 4.2)
+            business: Math.round(priceUsd * 2.4 * 100) / 100,
+            first: Math.round(priceUsd * 4.2 * 100) / 100
+        },
+        classesInr: {
+            economy: priceInr,
+            business: Math.round(priceInr * 2.4),
+            first: Math.round(priceInr * 4.2)
         },
         carbonEmission: Number((durHrs * 0.14).toFixed(1))
     };
@@ -483,7 +488,7 @@ export default function Flights() {
                         <p className="text-sm mt-2">{selectedFlight.departureTime} - {selectedFlight.arrivalTime} · {passengersCount} Passenger(s)</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-2xl font-bold text-emerald">{formatPrice(selectedFlight.price * Number(passengersCount || 1), selectedFlight.arrival)}</p>
+                        <p className="text-2xl font-bold text-emerald">{selectedFlight.priceInr != null ? formatINR(selectedFlight.priceInr * Number(passengersCount || 1)) : formatPrice(selectedFlight.price * Number(passengersCount || 1), selectedFlight.arrival)}</p>
                         <Button className="mt-4 bg-gradient-to-r from-emerald to-emerald-dark hover:opacity-90" onClick={async () => {
                           if (!isAuthenticated) {
                             navigate('/signin', { state: { from: '/flights' } });
@@ -745,7 +750,7 @@ export default function Flights() {
                     {/* Price */}
                     <div className="text-center">
                       {flight.originalPrice && (<p className="text-sm text-muted-foreground line-through">{formatPrice(flight.originalPrice, flight.arrival)}</p>)}
-                      <p className="text-2xl font-bold text-sapphire">{formatPrice(flight.price, flight.arrival)}</p>
+                      <p className="text-2xl font-bold text-sapphire">{flight.priceInr != null ? formatINR(flight.priceInr) : formatPrice(flight.price, flight.arrival)}</p>
                       <p className="text-xs text-muted-foreground">per person</p>
                     </div>
 
@@ -813,15 +818,15 @@ export default function Flights() {
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between">
                               <span>Economy:</span>
-                              <span className="font-semibold">{formatPrice(flight.classes.economy, flight.arrival)}</span>
+                              <span className="font-semibold">{flight.classesInr?.economy != null ? formatINR(flight.classesInr.economy) : formatPrice(flight.classes.economy, flight.arrival)}</span>
                             </div>
                             {flight.classes.business && (<div className="flex justify-between">
                                 <span>Business:</span>
-                                <span className="font-semibold">{formatPrice(flight.classes.business, flight.arrival)}</span>
+                                <span className="font-semibold">{flight.classesInr?.business != null ? formatINR(flight.classesInr.business) : formatPrice(flight.classes.business, flight.arrival)}</span>
                               </div>)}
                             {flight.classes.first && (<div className="flex justify-between">
                                 <span>First:</span>
-                                <span className="font-semibold">${flight.classes.first}</span>
+                                <span className="font-semibold">{flight.classesInr?.first != null ? formatINR(flight.classesInr.first) : formatPrice(flight.classes.first, flight.arrival)}</span>
                               </div>)}
                           </div>
                         </div>
