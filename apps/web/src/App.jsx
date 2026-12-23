@@ -1,5 +1,4 @@
 import { lazy, Suspense } from "react";
-import { AppPreloader, Preloader3D } from "./components/Preloader3D";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ThemeProvider } from "./components/ThemeProvider";
@@ -61,15 +60,14 @@ function App() {
   return (
     <ErrorBoundary>
     <ThemeProvider defaultTheme="dark" storageKey="voyagera-theme">
-      <AppPreloader />
-      <AuthProvider>
+<AuthProvider>
         <BrowserRouter>
           <ScrollToTopWrapper />
           <div className="min-h-screen flex flex-col parallax-bg">
             <VoyageraNavbar />
             <main className="flex-1">
               <RouteErrorBoundary>
-              <Suspense fallback={<Preloader3D compact message="Loading page..." />}>
+              <Suspense fallback={<PageLoader />}>
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/destinations" element={<Destinations />} />
