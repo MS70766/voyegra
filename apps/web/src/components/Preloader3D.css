@@ -1,0 +1,410 @@
+.vyg-preloader-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vyg-preloader-root.is-exiting {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+/* Kept as a sibling behind content so backdrop-filter never flattens preserve-3d */
+.vyg-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(59, 130, 246, 0.16), transparent 48%),
+    radial-gradient(circle at 72% 72%, rgba(16, 185, 129, 0.15), transparent 50%),
+    rgba(6, 10, 18, 0.84);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+.light .vyg-backdrop {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(59, 130, 246, 0.16), transparent 48%),
+    radial-gradient(circle at 72% 72%, rgba(16, 185, 129, 0.15), transparent 50%),
+    rgba(244, 247, 252, 0.82);
+}
+
+.vyg-preloader-inline {
+  min-height: 55vh;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.vyg-preloader-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.vyg-preloader-inline .vyg-preloader-content {
+  gap: 1rem;
+}
+
+.vyg-scene {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  perspective: 1100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vyg-preloader-inline .vyg-scene {
+  width: 184px;
+  height: 184px;
+  transform: scale(0.84);
+}
+
+.vyg-stage {
+  position: relative;
+  width: 224px;
+  height: 224px;
+  transform-style: preserve-3d;
+  animation: vyg-stage-float 4.8s ease-in-out infinite;
+}
+
+/* Soft translucent ambient aura behind the 3D orb */
+.vyg-ambient-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 156px;
+  height: 156px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) translateZ(-48px);
+  background: radial-gradient(
+    circle,
+    rgba(59, 130, 246, 0.32) 0%,
+    rgba(16, 185, 129, 0.22) 48%,
+    transparent 74%
+  );
+  animation: vyg-core-pulse 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Subtle horizontal glass reflection below the sphere */
+.vyg-floor-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 138px;
+  height: 138px;
+  margin-left: -69px;
+  margin-top: -69px;
+  border-radius: 50%;
+  transform: translateY(96px) rotateX(80deg);
+  border: 1px solid rgba(148, 210, 255, 0.16);
+  background: radial-gradient(
+    circle,
+    rgba(16, 185, 129, 0.18) 0%,
+    rgba(59, 130, 246, 0.08) 48%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+/* Static 3D tilt wrapper separated from the spin wrapper so keyframes keep the tilt */
+.vyg-orbit-tilt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.vyg-orbit-tilt--outer {
+  transform: rotateX(68deg) rotateY(16deg);
+}
+
+.vyg-orbit-tilt--mid {
+  transform: rotateX(68deg) rotateY(-46deg);
+}
+
+.vyg-orbit-tilt--inner {
+  transform: rotateX(28deg) rotateY(62deg);
+}
+
+.vyg-orbit-tilt--halo {
+  transform: rotateX(80deg) rotateY(6deg);
+}
+
+.vyg-orbit-spin {
+  position: relative;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-sizing: border-box;
+}
+
+.vyg-orbit-spin--outer {
+  width: 204px;
+  height: 204px;
+  border: 2px solid rgba(96, 165, 250, 0.16);
+  border-top-color: rgba(96, 165, 250, 0.92);
+  border-right-color: rgba(52, 211, 153, 0.62);
+  box-shadow:
+    inset 0 0 18px rgba(59, 130, 246, 0.12),
+    0 0 18px rgba(59, 130, 246, 0.24);
+  animation: vyg-spin-cw 3.6s linear infinite;
+}
+
+.vyg-orbit-spin--mid {
+  width: 170px;
+  height: 170px;
+  border: 2px solid rgba(16, 185, 129, 0.16);
+  border-bottom-color: rgba(52, 211, 153, 0.92);
+  border-left-color: rgba(147, 197, 253, 0.65);
+  box-shadow:
+    inset 0 0 14px rgba(16, 185, 129, 0.12),
+    0 0 16px rgba(16, 185, 129, 0.22);
+  animation: vyg-spin-ccw 2.8s linear infinite;
+}
+
+/* Frosted translucent glass wafer inside the tilted inner ring */
+.vyg-orbit-spin--inner {
+  width: 142px;
+  height: 142px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border-top-color: rgba(255, 255, 255, 0.85);
+  border-bottom-color: rgba(96, 165, 250, 0.55);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(59, 130, 246, 0.05) 45%,
+    rgba(16, 185, 129, 0.08) 100%
+  );
+  box-shadow:
+    inset 0 1px 12px rgba(255, 255, 255, 0.14),
+    0 0 20px rgba(147, 197, 253, 0.16);
+  animation: vyg-spin-cw 4.4s linear infinite;
+}
+
+.vyg-orbit-spin--halo {
+  width: 222px;
+  height: 222px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  animation: vyg-spin-ccw 11s linear infinite;
+}
+
+.vyg-bead {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.vyg-bead--sapphire {
+  background: radial-gradient(circle at 32% 30%, #ffffff, #60a5fa 58%, #2563eb 100%);
+  box-shadow: 0 0 12px 3px rgba(96, 165, 250, 0.72);
+}
+
+.vyg-bead--emerald {
+  top: auto;
+  bottom: -5px;
+  background: radial-gradient(circle at 32% 30%, #ffffff, #34d399 58%, #059669 100%);
+  box-shadow: 0 0 12px 3px rgba(52, 211, 153, 0.72);
+}
+
+.vyg-bead--ice {
+  width: 7px;
+  height: 7px;
+  top: -4px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.65);
+}
+
+/* Central translucent glass sphere */
+.vyg-core {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) translateZ(0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.34), transparent 44%),
+    radial-gradient(
+      circle at 68% 76%,
+      rgba(16, 185, 129, 0.34),
+      rgba(59, 130, 246, 0.28) 54%,
+      rgba(10, 18, 34, 0.38) 100%
+    );
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  box-shadow:
+    inset 0 2px 10px rgba(255, 255, 255, 0.34),
+    inset 0 -10px 20px rgba(16, 185, 129, 0.24),
+    0 12px 32px rgba(0, 0, 0, 0.38),
+    0 0 28px rgba(59, 130, 246, 0.26);
+}
+
+.vyg-core-sheen {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  width: 36px;
+  height: 20px;
+  border-radius: 50%;
+  transform: rotate(-28deg);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.0) 100%
+  );
+  pointer-events: none;
+}
+
+.vyg-core-icon {
+  position: relative;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  color: rgba(255, 255, 255, 0.94);
+  filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.55));
+}
+
+.vyg-brand {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  padding-left: 0.34em;
+  background: linear-gradient(90deg, #93c5fd 0%, #ffffff 50%, #6ee7b7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.light .vyg-brand {
+  background: linear-gradient(90deg, #1d4ed8 0%, #0f172a 50%, #047857 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vyg-track {
+  position: relative;
+  width: 168px;
+  height: 4px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.light .vyg-track {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.vyg-track-fill {
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(59, 130, 246, 0.25),
+    rgba(96, 165, 250, 0.95),
+    rgba(52, 211, 153, 0.95),
+    rgba(16, 185, 129, 0.25)
+  );
+  animation: vyg-shimmer 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.vyg-message {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.74);
+}
+
+.light .vyg-message {
+  color: rgba(30, 41, 59, 0.75);
+}
+
+@keyframes vyg-spin-cw {
+  from {
+    transform: rotateZ(0deg);
+  }
+  to {
+    transform: rotateZ(360deg);
+  }
+}
+
+@keyframes vyg-spin-ccw {
+  from {
+    transform: rotateZ(360deg);
+  }
+  to {
+    transform: rotateZ(0deg);
+  }
+}
+
+@keyframes vyg-stage-float {
+  0%, 100% {
+    transform: translateY(-5px) rotateY(-8deg);
+  }
+  50% {
+    transform: translateY(5px) rotateY(8deg);
+  }
+}
+
+@keyframes vyg-core-pulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) translateZ(-48px) scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate(-50%, -50%) translateZ(-48px) scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes vyg-shimmer {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vyg-stage,
+  .vyg-orbit-spin,
+  .vyg-ambient-glow,
+  .vyg-track-fill {
+    animation: none;
+  }
+}
