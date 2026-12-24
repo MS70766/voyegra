@@ -57,56 +57,56 @@ Dual-database persistence separates catalog and heritage document storage (Mongo
 
 ```text
 voyegra/
-├── apps/
-│   ├── web/
-│   │   ├── index.html
-│   │   ├── package.json
-│   │   └── src/
-│   │       ├── App.jsx
-│   │       ├── global.css
-│   │       ├── components/
-│   │       │   ├── ErrorBoundary.jsx
-│   │       │   ├── GuidePaymentForm.jsx
-│   │       │   ├── HotelBookingPayment.jsx
-│   │       │   ├── RealWorldMap.jsx
-│   │       │   ├── VoyageraChatbot.jsx
-│   │       │   ├── VoyageraFooter.jsx
-│   │       │   ├── VoyageraHeroSlideshow.jsx
-│   │       │   ├── VoyageraNavbar.jsx
-│   │       │   ├── VoyageraVisitorPath.jsx
-│   │       │   └── ui/
-│   │       ├── lib/
-│   │       │   ├── apiClient.js
-│   │       │   ├── currency.js
-│   │       │   └── demo-storage.js
-│   │       └── pages/
-│   │           ├── Accommodation.jsx
-│   │           ├── AIRecommendations.jsx
-│   │           ├── BookGuide.jsx
-│   │           ├── BookingHistory.jsx
-│   │           ├── Destinations.jsx
-│   │           ├── Flights.jsx
-│   │           ├── InteractiveMaps.jsx
-│   │           ├── Location.jsx
-│   │           ├── Profile.jsx
-│   │           ├── RoutePlanning.jsx
-│   │           ├── SignIn.jsx
-│   │           ├── SignUp.jsx
-│   │           └── (additional informational and legal pages)
-│   ├── api-core/
-│   │   ├── package.json
-│   │   └── src/
-│   │       ├── index.js
-│   │       ├── config/
-│   │       │   └── db.js
-│   │       └── routes/
-│   │           ├── catalog.routes.js
-│   │           └── checkout.routes.js
-│   └── ai-engine/
-│       ├── requirements.txt
-│       └── app/
-│           └── main.py
-└── README.md
+|-- apps/
+|   |-- web/
+|   |   |-- index.html
+|   |   |-- package.json
+|   |   `-- src/
+|   |       |-- App.jsx
+|   |       |-- global.css
+|   |       |-- components/
+|   |       |   |-- ErrorBoundary.jsx
+|   |       |   |-- GuidePaymentForm.jsx
+|   |       |   |-- HotelBookingPayment.jsx
+|   |       |   |-- RealWorldMap.jsx
+|   |       |   |-- VoyageraChatbot.jsx
+|   |       |   |-- VoyageraFooter.jsx
+|   |       |   |-- VoyageraHeroSlideshow.jsx
+|   |       |   |-- VoyageraNavbar.jsx
+|   |       |   |-- VoyageraVisitorPath.jsx
+|   |       |   `-- ui/
+|   |       |-- lib/
+|   |       |   |-- apiClient.js
+|   |       |   |-- currency.js
+|   |       |   `-- demo-storage.js
+|   |       `-- pages/
+|   |           |-- Accommodation.jsx
+|   |           |-- AIRecommendations.jsx
+|   |           |-- BookGuide.jsx
+|   |           |-- BookingHistory.jsx
+|   |           |-- Destinations.jsx
+|   |           |-- Flights.jsx
+|   |           |-- InteractiveMaps.jsx
+|   |           |-- Location.jsx
+|   |           |-- Profile.jsx
+|   |           |-- RoutePlanning.jsx
+|   |           |-- SignIn.jsx
+|   |           |-- SignUp.jsx
+|   |           `-- (additional informational and legal pages)
+|   |-- api-core/
+|   |   |-- package.json
+|   |   `-- src/
+|   |       |-- index.js
+|   |       |-- config/
+|   |       |   `-- db.js
+|   |       `-- routes/
+|   |           |-- catalog.routes.js
+|   |           `-- checkout.routes.js
+|   `-- ai-engine/
+|       |-- requirements.txt
+|       `-- app/
+|           `-- main.py
+`-- README.md
 ```
 
 ## API Endpoints
